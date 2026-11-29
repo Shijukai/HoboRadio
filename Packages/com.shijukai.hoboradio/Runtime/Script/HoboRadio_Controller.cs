@@ -1072,6 +1072,11 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
             if (currentMode == 1)
             {
+                if (!isGlobal && isTapePlaying)
+                {
+                    isTapePlaying = false;
+                    tapeStartTime = 0;
+                }
                 UpdateVisuals();
             }
         }
