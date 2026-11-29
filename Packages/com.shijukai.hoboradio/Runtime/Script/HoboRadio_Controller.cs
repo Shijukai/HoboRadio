@@ -963,6 +963,17 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                     if (targetTime < 0f) targetTime += 86400f;
                 }
             }
+
+            float duration = videoPlayer.GetDuration();
+            if (!float.IsNaN(duration) && !float.IsInfinity(duration) && duration > 0f && targetTime >= duration)
+            {
+                if (videoAudioSource != null) videoAudioSource.mute = false;
+                videoPlayer.Stop();
+                CancelPendingNoiseFadeOut();
+                StopChannelNoise();
+                OnVideoEnd();
+                return;
+            }
             videoPlayer.SetTime(targetTime);
 
             if (isTapePlaying)
