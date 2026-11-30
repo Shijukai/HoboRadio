@@ -299,7 +299,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 {
                     double elapsed = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds - tapeStartTime;
                     elapsed %= 86400.0;
-                    if (elapsed < 0) elapsed += 86400.0;
+                    if (elapsed < -43200.0) elapsed += 86400.0;
+                    else if (elapsed < 0.0) elapsed = 0.0;
                     tapeStartTime = -elapsed;
                 }
                 isTapePlaying = false;
@@ -737,7 +738,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         else if (isTapePlaying)
         {
             targetTime %= 86400f;
-            if (targetTime < 0f) targetTime += 86400f;
+            if (targetTime < -43200f) targetTime += 86400f;
+            else if (targetTime < 0f) targetTime = 0f;
         }
 
         float currentTime = videoPlayer.GetTime();
