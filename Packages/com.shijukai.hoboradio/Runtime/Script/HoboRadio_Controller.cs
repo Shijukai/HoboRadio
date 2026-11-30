@@ -457,7 +457,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
         LockInteraction();
         isTapeStopped = false;
-        isTapePlaying = true;
+        isTapePlaying = isGlobal;
         isLocalLoadError = false;
         _PlayTape();
         if (isGlobal)
@@ -1440,14 +1440,22 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         retryCount = 0;
         isRetryScheduled = false;
         isLocalLoadError = false;
-        resetLocalTapeStartOnReady = false;
+        resetLocalTapeStartOnReady = !isGlobal;
 
         if (insertedTape != null)
         {
             insertedTape.UpdateTapeProgress(0f);
         }
 
-        tapeStartTime = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds;
+        if (isGlobal)
+        {
+            tapeStartTime = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds;
+        }
+        else
+        {
+            isTapePlaying = false;
+            tapeStartTime = 0;
+        }
 
         if (videoPlayer != null) videoPlayer.Stop();
         waitingPlay = true;
