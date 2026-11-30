@@ -829,9 +829,6 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
         if (!radioPowerOn) return;
 
-        isLocalLoadError = false;
-        resetLocalTapeStartOnReady = false;
-
         // Fetcherへの通知（電源ON時は画面を点灯させる）
         if (infoFetcher != null) infoFetcher.SendCustomEvent("RequestUpdate");
 
@@ -839,6 +836,9 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             return;
         }
+
+        isLocalLoadError = false;
+        resetLocalTapeStartOnReady = false;
 
         if (videoAudioSource != null) videoAudioSource.mute = false;
 
