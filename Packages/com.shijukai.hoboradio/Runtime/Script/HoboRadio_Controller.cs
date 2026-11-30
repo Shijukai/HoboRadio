@@ -291,7 +291,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
             if (isTapeInserted && isTapePlaying && videoPlayer != null)
             {
-                if (videoLoadStartTime > 0f && !waitingPlay && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady)
+                if (videoLoadStartTime > 0f && !waitingPlay && !isLocalLoadError && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady)
                 {
                     tapeStartTime = -videoPlayer.GetTime();
                 }
@@ -1475,6 +1475,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             waitingPlay = false;
             isRetryScheduled = false;
+            resetLocalTapeStartOnReady = false;
             StopChannelNoise();
             if (statusText != null) statusText.text = "BLANK TAPE";
             return;
