@@ -104,6 +104,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     private const int MaxRetryCount = 3;
     private const float RetryDelay = 6f;
     private const float LoadingTimeout = 45f;
+    private const float ClockSkewTolerance = 5f;
     private float lastVideoReadyTime = 0f;
 
     private bool isEjectAnimating = false;
@@ -299,7 +300,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 {
                     double elapsed = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds - tapeStartTime;
                     elapsed %= 86400.0;
-                    if (elapsed < -43200.0) elapsed += 86400.0;
+                    if (elapsed < -ClockSkewTolerance) elapsed += 86400.0;
                     else if (elapsed < 0.0) elapsed = 0.0;
                     tapeStartTime = -elapsed;
                 }
@@ -738,7 +739,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         else if (isTapePlaying)
         {
             targetTime %= 86400f;
-            if (targetTime < -43200f) targetTime += 86400f;
+            if (targetTime < -ClockSkewTolerance) targetTime += 86400f;
             else if (targetTime < 0f) targetTime = 0f;
         }
 
@@ -962,7 +963,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 else
                 {
                     targetTime %= 86400f;
-                    if (targetTime < -43200f) targetTime += 86400f;
+                    if (targetTime < -ClockSkewTolerance) targetTime += 86400f;
                     else if (targetTime < 0f) targetTime = 0f;
                 }
             }
