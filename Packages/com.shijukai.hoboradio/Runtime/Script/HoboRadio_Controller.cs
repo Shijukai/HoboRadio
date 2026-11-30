@@ -965,7 +965,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             }
 
             float duration = videoPlayer.GetDuration();
-            if (!float.IsNaN(duration) && !float.IsInfinity(duration) && duration > 0f && targetTime >= duration)
+            bool isPastEnd = isTapePlaying ? (targetTime >= duration) : (targetTime > duration);
+            if (!float.IsNaN(duration) && !float.IsInfinity(duration) && duration > 0f && isPastEnd)
             {
                 if (videoAudioSource != null) videoAudioSource.mute = false;
                 videoPlayer.Stop();
