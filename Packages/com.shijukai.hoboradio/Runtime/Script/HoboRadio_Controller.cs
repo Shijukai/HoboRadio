@@ -960,7 +960,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 else
                 {
                     targetTime %= 86400f;
-                    if (targetTime < 0f) targetTime += 86400f;
+                    if (targetTime < -43200f) targetTime += 86400f;
+                    else if (targetTime < 0f) targetTime = 0f;
                 }
             }
 
