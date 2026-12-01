@@ -11,35 +11,42 @@ using VRC.Udon.Common.Interfaces;
 [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
 public class HoboRadio_Signage : UdonSharpBehaviour
 {
-    private const int SlotCount = 16;
-    private const int StateCount = 5; // 0..3: CH1..CH4, 4: PowerOff / Tape
-    private const int OfflineStateIndex = 4;
+    private const int DefaultSlotCount = 16;
+    private const int DefaultChannelCount = 4;
+    private const int OfflineStateIndex = -1;
+    private const float JsonInFlightTimeout = 60.0f;
 
     [Header("--- 連携・表示UI設定 ---")]
     [SerializeField] private HoboRadio_Controller radioController;
     [SerializeField] private RawImage targetImage;
     [SerializeField] private Texture2D defaultFallbackTexture;
+    [Tooltip("Allow Untrusted URLs がオフのため読み込みが拒否されたときに表示する案内画像（未設定時は defaultFallbackTexture を使用）")]
+    [SerializeField] private Texture2D untrustedUrlTexture;
     [Tooltip("0以下の場合は起動時のRectTransform横幅を基準にします")]
     [SerializeField] private float fixedDisplayWidth = 0f;
+    [Tooltip("基準枠の縦横比（幅÷高さ）。3:4基準枠は0.75。これより縦長な画像は基準枠の高さ上限に収めて左右余白を設けます")]
+    [SerializeField] private float baseFrameAspect = 0.75f;
 
     [Header("--- 固定URL設定（最大16スロット） ---")]
-    [SerializeField] private VRCUrl[] lowResUrls = new VRCUrl[SlotCount];
+    [SerializeField] private VRCUrl[] lowResUrls = new VRCUrl[DefaultSlotCount];
     [Tooltip("未設定（空）または軽量版と同一URLの場合は軽量版テクスチャを共有します")]
-    [SerializeField] private VRCUrl[] highResUrls = new VRCUrl[SlotCount];
+    [SerializeField] private VRCUrl[] highResUrls = new VRCUrl[DefaultSlotCount];
 
     [Header("--- JSONメタデータ連携（正式経路） ---")]
-    [Tooltip("全チャンネル（ch1〜ch4）およびofflineをまとめたJSONのURL")]
+    [Tooltip("全チャンネル（ch1〜）およびofflineをまとめたJSONのURL")]
     [SerializeField] private VRCUrl signageJsonUrl;
     [SerializeField] private float defaultSlideInterval = 10.0f;
     [SerializeField] private float jsonFetchDelay = 3.0f;
+    [Tooltip("signage.json の定期ポーリング間隔（秒）")]
+    [SerializeField] private float jsonPollingInterval = 180.0f;
 
     [Header("--- 暫定制御設定（JSON未設定・暫定運用時） ---")]
     [Tooltip("有効時はJSON取得を行わず、以下のInspector設定を使用します（JSON URL未設定時も自動適用）")]
-    [SerializeField] private bool useInspectorPreset = true;
+    [SerializeField] private bool useInspectorPreset = false;
 
     [SerializeField] private int[] ch1Slots = new int[] { 0 };
     [SerializeField] private int[] ch2Slots = new int[] { 1 };
-    [SerializeField] private int[] ch3Slots = new int[0];
+    [SerializeField] private int[] ch3Slots = new int[] { 6 };
     [SerializeField] private int[] ch4Slots = new int[] { 3 };
 
     [Tooltip("電源OFF・テープ再生時に表示するスロット番号（現在利用可能な1・2・4CH番組表）")]
