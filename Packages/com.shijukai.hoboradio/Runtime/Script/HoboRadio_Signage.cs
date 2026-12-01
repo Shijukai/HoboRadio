@@ -28,13 +28,51 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private float baseFrameAspect = 0.75f;
 
     [Header("--- 固定URL設定（最大16スロット） ---")]
-    [SerializeField] private VRCUrl[] lowResUrls = new VRCUrl[DefaultSlotCount];
+    [SerializeField]
+    private VRCUrl[] lowResUrls = new VRCUrl[]
+    {
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/low/ch1.png"), // 0: CH1 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/low/ch2.png"), // 1: CH2 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/low/ch3.png"), // 2: CH3 番組表（予約枠）
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/low/ch4.png"), // 3: CH4 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/low/ch1.png"),     // 4: CH1 放送中ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/low/ch2.png"),     // 5: CH2 放送中ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/low/ch3.png"),     // 6: CH3 共通ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/low/ch4.png"),     // 7: CH4 放送中ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/low/1.png"),         // 8: 広告枠1
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/low/2.png"),         // 9: 広告枠2
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/low/3.png"),         // 10: 広告枠3
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/low/4.png"),         // 11: 広告枠4
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/low/1.png"),     // 12: 自由枠1
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/low/2.png"),     // 13: 自由枠2
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/low/3.png"),     // 14: 自由枠3
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/low/4.png"),     // 15: 自由枠4
+    };
     [Tooltip("未設定（空）または軽量版と同一URLの場合は軽量版テクスチャを共有します")]
-    [SerializeField] private VRCUrl[] highResUrls = new VRCUrl[DefaultSlotCount];
+    [SerializeField]
+    private VRCUrl[] highResUrls = new VRCUrl[]
+    {
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/ch1.png"),     // 0: CH1 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/ch2.png"),     // 1: CH2 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/ch3.png"),     // 2: CH3 番組表（予約枠）
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/ch4.png"),     // 3: CH4 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/ch1.png"),         // 4: CH1 放送中ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/ch2.png"),         // 5: CH2 放送中ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/ch3.png"),         // 6: CH3 共通ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/ch4.png"),         // 7: CH4 放送中ポスター
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/1.png"),             // 8: 広告枠1
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/2.png"),             // 9: 広告枠2
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/3.png"),             // 10: 広告枠3
+        new VRCUrl("https://site.shijukairadio.com/media/world/ads/4.png"),             // 11: 広告枠4
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/1.png"),         // 12: 自由枠1
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/2.png"),         // 13: 自由枠2
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/3.png"),         // 14: 自由枠3
+        new VRCUrl("https://site.shijukairadio.com/media/world/posters/4.png"),         // 15: 自由枠4
+    };
 
     [Header("--- JSONメタデータ連携（正式経路） ---")]
     [Tooltip("全チャンネル（ch1〜）およびofflineをまとめたJSONのURL")]
-    [SerializeField] private VRCUrl signageJsonUrl;
+    [SerializeField] private VRCUrl signageJsonUrl = new VRCUrl("https://site.shijukairadio.com/media/world/signage.json");
     [SerializeField] private float defaultSlideInterval = 10.0f;
     [SerializeField] private float jsonFetchDelay = 3.0f;
     [Tooltip("signage.json の定期ポーリング間隔（秒）")]
