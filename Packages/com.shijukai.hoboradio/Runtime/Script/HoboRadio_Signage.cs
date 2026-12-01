@@ -360,6 +360,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             // Controller/Fetcherの正時通信（0〜5秒）およびレート制限（5秒）との競合回避
             // 定期ポーリングより早い時刻へ上書きすることで重複リクエストを防止
+            _isJsonRequestPending = false;
             ScheduleJsonFetch(Time.timeSinceLevelLoad + UnityEngine.Random.Range(6f, 15f), true);
             return;
         }
