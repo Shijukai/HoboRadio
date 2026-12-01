@@ -1087,42 +1087,6 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         }
     }
 
-        // 優先2: アクティブスライド内の軽量版を現在表示位置から順に1枚ずつプリロード
-        int count = _activeSlots.Length;
-        for (int offset = 0; offset < count; offset++)
-        {
-            int idx = (_currentSlideIndex + offset) % count;
-            int slot = _activeSlots[idx];
-
-            if (_lowResTextures[slot] == null && !_lowResFailed[slot])
-            {
-                VRCUrl lowUrl = GetValidUrl(lowResUrls, slot);
-                if (lowUrl != null)
-                {
-                    StartImageDownload(slot, lowUrl, false);
-                    return;
-                }
-            }
-        }
-
-        // 優先3: 定期更新対象の既存軽量版画像を順次再取得
-        for (int offset = 0; offset < count; offset++)
-        {
-            int idx = (_currentSlideIndex + offset) % count;
-            int slot = _activeSlots[idx];
-
-            if (_lowResNeedsRefresh[slot] && !_lowResFailed[slot])
-            {
-                VRCUrl lowUrl = GetValidUrl(lowResUrls, slot);
-                if (lowUrl != null)
-                {
-                    StartImageDownload(slot, lowUrl, false);
-                    return;
-                }
-            }
-        }
-    }
-
     private VRCUrl GetValidUrl(VRCUrl[] urlArray, int slot)
     {
         if (urlArray == null || slot < 0 || slot >= urlArray.Length) return null;
