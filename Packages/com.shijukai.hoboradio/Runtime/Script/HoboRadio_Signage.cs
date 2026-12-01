@@ -184,28 +184,6 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _imageDownloader = null;
         }
     }
-}
-
-    private void OnDestroy()
-    {
-        DisposeAllHighRes();
-
-        for (int i = 0; i < SlotCount; i++)
-        {
-            if (_lowResDownloads[i] != null)
-            {
-                _lowResDownloads[i].Dispose();
-                _lowResDownloads[i] = null;
-            }
-            _lowResTextures[i] = null;
-        }
-
-        if (_imageDownloader != null)
-        {
-            _imageDownloader.Dispose();
-            _imageDownloader = null;
-        }
-    }
 
     private void Update()
     {
