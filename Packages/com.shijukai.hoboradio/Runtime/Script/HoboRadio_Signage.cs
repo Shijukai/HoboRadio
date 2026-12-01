@@ -455,11 +455,16 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isUntrustedBlocked = false;
         _pendingUntrustedProbe = false;
         _jsonRetryCount = 0;
-        _cachedJsonString = result.Result;
-
         if (!useInspectorPreset)
         {
-            TryApplyJsonForState(_cachedJsonString, _lastRadioStateIndex);
+            if (TryApplyJsonForState(result.Result, _lastRadioStateIndex))
+            {
+                _cachedJsonString = result.Result;
+            }
+        }
+        else
+        {
+            _cachedJsonString = result.Result;
         }
 
         ScheduleNextPeriodicPolling();
@@ -612,7 +617,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             ApplyParsedSlotMetadata(parsedAvailable, parsedRevision, parsedCacheSeconds);
             SetSlideDeck(new int[0], new float[0]);
-            return false;
+            return true;
         }
 
         DataList slidesList = slidesToken.DataList;
