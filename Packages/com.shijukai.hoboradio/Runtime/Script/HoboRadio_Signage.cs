@@ -1013,6 +1013,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         int count = _activeSlots.Length;
         if (count == 0) return;
 
+        if (_currentSlideIndex < 0 || _currentSlideIndex >= count)
+        {
+            _currentSlideIndex = 0;
+        }
+
         int currentSlot = _activeSlots[_currentSlideIndex];
 
         // 優先1: 接近または手動操作中の現在表示スロットの高画質版オンデマンド取得
