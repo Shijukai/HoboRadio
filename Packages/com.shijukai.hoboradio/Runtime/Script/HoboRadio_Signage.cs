@@ -222,7 +222,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (currentMin == 0 && _lastServerHour != currentHr)
         {
             _lastServerHour = currentHr;
-            ScheduleHourlyRefresh();
+            if (!_isUntrustedBlocked)
+            {
+                ScheduleHourlyRefresh();
+            }
         }
 
         // 1. ラジオ本体状態の監視（電源・モード・チャンネル）
@@ -262,7 +265,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if (_slideTimer >= interval)
             {
                 _slideTimer = 0f;
-                _currentSlideIndex = (_currentSlideIndex + 1) % _activeSlots.Length;
+                int nextIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
+                if (nextIdx >= 0)
+                {
+                    _currentSlideIndex = nextIdx;
+                }
                 DisplayCurrentSlide();
             }
         }
@@ -270,12 +277,25 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     public void OnSignageInteract()
     {
+        if (_isUntrustedBlocked)
+        {
+            if (Time.timeSinceLevelLoad - _lastInteractTime < imageDownloadInterval) return;
+            _lastInteractTime = Time.timeSinceLevelLoad;
+            RetryAfterUntrustedBlock();
+            return;
+        }
+
         if (_activeSlots.Length == 0) return;
 
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
-        _currentSlideIndex = (_currentSlideIndex + 1) % _activeSlots.Length;
+
+        int nextIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
+        if (nextIdx >= 0)
+        {
+            _currentSlideIndex = nextIdx;
+        }
         DisplayCurrentSlide();
     }
 
@@ -301,7 +321,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         }
 
         int ch = radioController.currentChannelIndex;
-        if (ch < 0 || ch >= 4) return OfflineStateIndex;
+        int channelCount = (radioController.channels != null && radioController.channels.Length > 0)
+            ? radioController.channels.Length
+            : DefaultChannelCount;
+        if (ch < 0 || ch >= channelCount) return OfflineStateIndex;
         return ch;
     }
 
