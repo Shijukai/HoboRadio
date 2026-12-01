@@ -1003,14 +1003,38 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     private void ProcessImageQueue()
     {
-        if (_imageDownloader == null || _activeImageDownload != null || _activeSlots.Length == 0) return;
-        if (Time.timeSinceLevelLoad - _lastImageRequestTime < imageDownloadInterval) return;
+        if (_imageDownloader == null || _activeImageDownload != null || _isUntrustedBlocked) return;
+
+        float now = Time.timeSinceLevelLoad;
+        if (now - _lastImageRequestTime < imageDownloadInterval) return;
+
+        // 防御プローブ: JSON取得がHTTPコード0で連続失敗した場合、1枚だけAccessDenied検証を実施
+        if (_pendingUntrustedProbe)
+        {
+            _pendingUntrustedProbe = false;
+            for (int s = 0; s < _slotCount; s++)
+            {
+                VRCUrl probeUrl = GetValidUrl(lowResUrls, s);
+                if (probeUrl == null) probeUrl = GetValidUrl(highResUrls, s);
+                if (probeUrl != null)
+                {
+                    _isUntrustedProbeDownload = true;
+                    StartImageDownload(s, probeUrl, false);
+                    return;
+                }
+            }
+            return;
+        }
+
+        int count = _activeSlots.Length;
+        if (count == 0) return;
+
+        int currentSlot = _activeSlots[_currentSlideIndex];
 
         // 優先1: 接近または手動操作中の現在表示スロットの高画質版オンデマンド取得
         if (_isPlayerNear || _isManualMode)
         {
-            int currentSlot = _activeSlots[_currentSlideIndex];
-            if (_highResTextures[currentSlot] == null && !_highResFailed[currentSlot])
+            if (_slotAvailable[currentSlot] && _highResTextures[currentSlot] == null && !_highResFailed[currentSlot] && now >= _highResRefreshAt[currentSlot])
             {
                 VRCUrl lowUrl = GetValidUrl(lowResUrls, currentSlot);
                 VRCUrl highUrl = GetValidUrl(highResUrls, currentSlot);
@@ -1024,11 +1048,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                         if (_lowResTextures[currentSlot] != null && !_lowResNeedsRefresh[currentSlot])
                         {
                             _highResTextures[currentSlot] = _lowResTextures[currentSlot];
-                            _highResLastUsedTime[currentSlot] = Time.timeSinceLevelLoad;
+                            _highResLastUsedTime[currentSlot] = now;
                             DisplayCurrentSlide();
                             return;
                         }
-                        // 未取得または定期更新待ちの場合は優先2・3の軽量版取得へ委譲
+                        // 未取得または更新待ちの場合は優先2・3の軽量版取得へ委譲
                     }
                     else
                     {
@@ -1038,6 +1062,52 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 }
             }
         }
+
+        // 優先2: 現在表示中スロットの更新対象（revision差分検知後・cacheSeconds経過済み）を最優先で再取得
+        if (_slotAvailable[currentSlot] && _lowResNeedsRefresh[currentSlot] && !_lowResFailed[currentSlot] && now >= _lowResRefreshAt[currentSlot])
+        {
+            VRCUrl currentLowUrl = GetValidUrl(lowResUrls, currentSlot);
+            if (currentLowUrl != null)
+            {
+                StartImageDownload(currentSlot, currentLowUrl, false);
+                return;
+            }
+        }
+
+        // 優先3: アクティブスライド内の未取得軽量版を現在表示位置から順に1枚ずつプリロード
+        for (int offset = 0; offset < count; offset++)
+        {
+            int idx = (_currentSlideIndex + offset) % count;
+            int slot = _activeSlots[idx];
+
+            if (_slotAvailable[slot] && _lowResTextures[slot] == null && !_lowResFailed[slot] && now >= _lowResRefreshAt[slot])
+            {
+                VRCUrl lowUrl = GetValidUrl(lowResUrls, slot);
+                if (lowUrl != null)
+                {
+                    StartImageDownload(slot, lowUrl, false);
+                    return;
+                }
+            }
+        }
+
+        // 優先4: その他アクティブスライドの更新対象軽量版を順次再取得
+        for (int offset = 0; offset < count; offset++)
+        {
+            int idx = (_currentSlideIndex + offset) % count;
+            int slot = _activeSlots[idx];
+
+            if (_slotAvailable[slot] && _lowResNeedsRefresh[slot] && !_lowResFailed[slot] && now >= _lowResRefreshAt[slot])
+            {
+                VRCUrl lowUrl = GetValidUrl(lowResUrls, slot);
+                if (lowUrl != null)
+                {
+                    StartImageDownload(slot, lowUrl, false);
+                    return;
+                }
+            }
+        }
+    }
 
         // 優先2: アクティブスライド内の軽量版を現在表示位置から順に1枚ずつプリロード
         int count = _activeSlots.Length;
@@ -1088,7 +1158,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _lastImageRequestTime = Time.timeSinceLevelLoad;
         _downloadingSlot = slot;
         _downloadingHighRes = isHighRes;
-        if (!isHighRes)
+        _downloadingRevision = (slot >= 0 && slot < _slotCount) ? _slotKnownRevision[slot] : "";
+        if (!isHighRes && !_isUntrustedProbeDownload && slot >= 0 && slot < _slotCount)
         {
             _lowResNeedsRefresh[slot] = false;
         }
@@ -1098,20 +1169,41 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     public override void OnImageLoadSuccess(IVRCImageDownload result)
     {
         _activeImageDownload = null;
-        if (result == null) return;
-
         int slot = _downloadingSlot;
         bool isHighRes = _downloadingHighRes;
+        string requestedRev = _downloadingRevision;
+        bool wasProbe = _isUntrustedProbeDownload;
         _downloadingSlot = -1;
+        _downloadingRevision = "";
+        _isUntrustedProbeDownload = false;
 
-        if (slot < 0 || slot >= SlotCount || result.Result == null)
+        if (result == null) return;
+
+        if (wasProbe)
         {
             result.Dispose();
             return;
         }
 
+        if (slot < 0 || slot >= _slotCount || result.Result == null || !_slotAvailable[slot])
+        {
+            result.Dispose();
+            return;
+        }
+
+        bool isStaleRevision = !string.IsNullOrEmpty(requestedRev)
+            && !string.IsNullOrEmpty(_slotKnownRevision[slot])
+            && requestedRev != _slotKnownRevision[slot];
+
         if (isHighRes)
         {
+            // 離脱済み・手動終了済み、またはダウンロード中に別revisionへ変化した場合はVRAM残留を防ぐため即時破棄
+            if ((!_isPlayerNear && !_isManualMode) || isStaleRevision)
+            {
+                result.Dispose();
+                return;
+            }
+
             if (_highResDownloads[slot] != null)
             {
                 _highResDownloads[slot].Dispose();
@@ -1133,6 +1225,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             }
             _lowResDownloads[slot] = result;
             _lowResTextures[slot] = result.Result;
+
+            if (isStaleRevision)
+            {
+                _lowResNeedsRefresh[slot] = true;
+            }
         }
 
         if (_activeSlots.Length > 0 && _activeSlots[_currentSlideIndex] == slot)
@@ -1147,9 +1244,28 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         int slot = _downloadingSlot;
         bool isHighRes = _downloadingHighRes;
+        bool wasProbe = _isUntrustedProbeDownload;
         _downloadingSlot = -1;
+        _downloadingRevision = "";
+        _isUntrustedProbeDownload = false;
 
-        if (slot >= 0 && slot < SlotCount)
+        bool isAccessDenied = false;
+        if (result != null)
+        {
+            isAccessDenied = result.Error == VRCImageDownloadError.AccessDenied;
+            Debug.LogWarning($"[HoboRadio_Signage] Image Load Error (Slot {slot}, HighRes={isHighRes}, Probe={wasProbe}): {result.Error} ({result.ErrorMessage})");
+            result.Dispose();
+        }
+
+        if (isAccessDenied)
+        {
+            SetUntrustedBlocked(true);
+            return;
+        }
+
+        if (wasProbe) return;
+
+        if (slot >= 0 && slot < _slotCount)
         {
             if (isHighRes)
             {
@@ -1161,14 +1277,17 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             }
         }
 
-        if (result != null)
-        {
-            Debug.LogWarning($"[HoboRadio_Signage] Image Load Error (Slot {slot}, HighRes={isHighRes}): {result.Error}");
-            result.Dispose();
-        }
-
         if (_activeSlots.Length > 0 && _activeSlots[_currentSlideIndex] == slot)
         {
+            if (!IsSlotDisplayable(slot))
+            {
+                int nextIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
+                if (nextIdx >= 0)
+                {
+                    _currentSlideIndex = nextIdx;
+                    _slideTimer = 0f;
+                }
+            }
             DisplayCurrentSlide();
         }
     }
@@ -1183,7 +1302,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             int oldestSlot = -1;
             float oldestTime = float.MaxValue;
 
-            for (int i = 0; i < SlotCount; i++)
+            for (int i = 0; i < _slotCount; i++)
             {
                 if (_highResDownloads[i] != null)
                 {
@@ -1198,25 +1317,64 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
             if (count <= limit || oldestSlot < 0) break;
 
-            _highResDownloads[oldestSlot].Dispose();
-            _highResDownloads[oldestSlot] = null;
-            _highResTextures[oldestSlot] = null;
-            _highResLastUsedTime[oldestSlot] = 0f;
+            DisposeHighResSlot(oldestSlot);
+        }
+    }
+
+    private void DisposeLowResSlot(int slot)
+    {
+        if (slot < 0 || slot >= _slotCount) return;
+
+        if (_highResTextures != null && _lowResTextures != null && _highResTextures[slot] == _lowResTextures[slot])
+        {
+            _highResTextures[slot] = null;
+        }
+
+        if (_lowResDownloads != null && _lowResDownloads[slot] != null)
+        {
+            _lowResDownloads[slot].Dispose();
+            _lowResDownloads[slot] = null;
+        }
+
+        if (_lowResTextures != null)
+        {
+            _lowResTextures[slot] = null;
+        }
+    }
+
+    private void DisposeHighResSlot(int slot)
+    {
+        if (slot < 0 || slot >= _slotCount) return;
+
+        if (_highResDownloads != null && _highResDownloads[slot] != null)
+        {
+            _highResDownloads[slot].Dispose();
+            _highResDownloads[slot] = null;
+        }
+
+        if (_highResTextures != null)
+        {
+            _highResTextures[slot] = null;
+        }
+
+        if (_highResLastUsedTime != null)
+        {
+            _highResLastUsedTime[slot] = 0f;
+        }
+
+        if (_highResFailed != null)
+        {
+            _highResFailed[slot] = false;
         }
     }
 
     private void DisposeAllHighRes()
     {
-        for (int i = 0; i < SlotCount; i++)
+        if (_highResDownloads == null) return;
+
+        for (int i = 0; i < _slotCount; i++)
         {
-            if (_highResDownloads[i] != null)
-            {
-                _highResDownloads[i].Dispose();
-                _highResDownloads[i] = null;
-            }
-            _highResTextures[i] = null;
-            _highResLastUsedTime[i] = 0f;
-            _highResFailed[i] = false;
+            DisposeHighResSlot(i);
         }
     }
 }
