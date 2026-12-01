@@ -899,13 +899,36 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     private void DisplayCurrentSlide()
     {
+        if (_isUntrustedBlocked)
+        {
+            Texture2D noticeTex = untrustedUrlTexture != null ? untrustedUrlTexture : defaultFallbackTexture;
+            ApplyTextureToUI(noticeTex);
+            return;
+        }
+
         if (_activeSlots.Length == 0)
         {
             ApplyTextureToUI(defaultFallbackTexture);
             return;
         }
 
+        if (_currentSlideIndex < 0 || _currentSlideIndex >= _activeSlots.Length)
+        {
+            _currentSlideIndex = 0;
+        }
+
         int slot = _activeSlots[_currentSlideIndex];
+        if (!IsSlotDisplayable(slot))
+        {
+            int fallbackIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
+            if (fallbackIdx < 0)
+            {
+                ApplyTextureToUI(defaultFallbackTexture);
+                return;
+            }
+            _currentSlideIndex = fallbackIdx;
+            slot = _activeSlots[_currentSlideIndex];
+        }
 
         if (_isPlayerNear || _isManualMode)
         {
@@ -926,6 +949,34 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         ApplyTextureToUI(defaultFallbackTexture);
     }
 
+    private bool IsSlotDisplayable(int slot)
+    {
+        if (slot < 0 || slot >= _slotCount) return false;
+        if (!_slotAvailable[slot]) return false;
+
+        if (_lowResTextures[slot] != null || _highResTextures[slot] != null) return true;
+        if (_lowResFailed[slot]) return false;
+
+        return GetValidUrl(lowResUrls, slot) != null || GetValidUrl(highResUrls, slot) != null;
+    }
+
+    private int FindNextDisplayableSlideIndex(int startIndex)
+    {
+        int count = _activeSlots.Length;
+        if (count == 0) return -1;
+
+        for (int offset = 0; offset < count; offset++)
+        {
+            int idx = (startIndex + offset) % count;
+            if (IsSlotDisplayable(_activeSlots[idx]))
+            {
+                return idx;
+            }
+        }
+
+        return -1;
+    }
+
     private void ApplyTextureToUI(Texture2D tex)
     {
         if (targetImage == null) return;
@@ -936,7 +987,16 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             RectTransform rt = targetImage.rectTransform;
             float width = fixedDisplayWidth > 0f ? fixedDisplayWidth : _initialWidth;
+            float aspect = baseFrameAspect > 0f ? baseFrameAspect : 0.75f;
+            float maxHeight = width / aspect;
             float height = width * ((float)tex.height / (float)tex.width);
+
+            if (height > maxHeight)
+            {
+                height = maxHeight;
+                width = maxHeight * ((float)tex.width / (float)tex.height);
+            }
+
             rt.sizeDelta = new Vector2(width, height);
         }
     }
