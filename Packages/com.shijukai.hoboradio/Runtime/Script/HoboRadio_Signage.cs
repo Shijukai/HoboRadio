@@ -565,14 +565,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     private string GetStateJsonKey(int stateIndex)
     {
-        switch (stateIndex)
-        {
-            case 0: return "ch1";
-            case 1: return "ch2";
-            case 2: return "ch3";
-            case 3: return "ch4";
-            default: return "offline";
-        }
+        if (stateIndex < 0) return "offline";
+        return $"ch{stateIndex + 1}";
     }
 
     private bool TryApplyJsonForState(string jsonStr, int stateIndex)
@@ -583,23 +577,67 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         DataDictionary rootDict = rootToken.DataDictionary;
         float fallbackInterval = defaultSlideInterval;
 
-        if (rootDict.TryGetValue("defaultInterval", TokenType.Double, out DataToken defIntToken))
+        if (TryGetNumber(rootDict, "defaultInterval", out double defIntVal))
         {
-            float parsedDef = (float)defIntToken.Double;
+            float parsedDef = (float)defIntVal;
             if (parsedDef > 0f) fallbackInterval = parsedDef;
         }
 
+        // 1. トップレベル slots 配列から全スロットの available / revision / cacheSeconds を一括読み取り
+        bool[] parsedAvailable = new bool[_slotCount];
+        string[] parsedRevision = new string[_slotCount];
+        float[] parsedCacheSeconds = new float[_slotCount];
+        bool hasSlotsArray = rootDict.TryGetValue("slots", TokenType.DataList, out DataToken slotsToken);
+
+        for (int i = 0; i < _slotCount; i++)
+        {
+            parsedAvailable[i] = !hasSlotsArray;
+            parsedRevision[i] = "";
+            parsedCacheSeconds[i] = 0f;
+        }
+
+        if (hasSlotsArray)
+        {
+            DataList slotsList = slotsToken.DataList;
+            int metaCount = slotsList.Count;
+            for (int i = 0; i < metaCount; i++)
+            {
+                if (!slotsList.TryGetValue(i, TokenType.DataDictionary, out DataToken metaToken)) continue;
+                DataDictionary metaDict = metaToken.DataDictionary;
+
+                if (!TryGetNumber(metaDict, "slot", out double slotNum)) continue;
+                int slot = (int)slotNum;
+                if (slot < 0 || slot >= _slotCount) continue;
+
+                if (metaDict.TryGetValue("available", TokenType.Boolean, out DataToken availToken))
+                {
+                    parsedAvailable[slot] = availToken.Boolean;
+                }
+
+                string rev = ExtractRevisionString(metaDict, "revision");
+                if (!string.IsNullOrEmpty(rev))
+                {
+                    parsedRevision[slot] = rev;
+                }
+
+                if (TryGetNumber(metaDict, "cacheSeconds", out double cacheNum) && cacheNum >= 0.0)
+                {
+                    parsedCacheSeconds[slot] = (float)cacheNum;
+                }
+            }
+        }
+
+        // 2. 現在系統の表示配列を読み取り、表示配列側の revision / cacheSeconds があれば上書き優先
         string stateKey = GetStateJsonKey(stateIndex);
-        if (!rootDict.TryGetValue(stateKey, TokenType.DataList, out DataToken slidesToken)) return false;
+        if (!rootDict.TryGetValue(stateKey, TokenType.DataList, out DataToken slidesToken))
+        {
+            ApplyParsedSlotMetadata(parsedAvailable, parsedRevision, parsedCacheSeconds);
+            SetSlideDeck(new int[0], new float[0]);
+            return false;
+        }
 
         DataList slidesList = slidesToken.DataList;
         int rawCount = slidesList.Count;
-        if (rawCount == 0)
-        {
-            SetSlideDeck(new int[0], new float[0]);
-            return true;
-        }
-
         int[] tempSlots = new int[rawCount];
         float[] tempIntervals = new float[rawCount];
         int validCount = 0;
@@ -609,14 +647,28 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if (!slidesList.TryGetValue(i, TokenType.DataDictionary, out DataToken itemToken)) continue;
             DataDictionary itemDict = itemToken.DataDictionary;
 
-            if (!itemDict.TryGetValue("slot", TokenType.Double, out DataToken slotToken)) continue;
-            int slot = (int)slotToken.Double;
-            if (slot < 0 || slot >= SlotCount) continue;
+            if (!TryGetNumber(itemDict, "slot", out double slotNum)) continue;
+            int slot = (int)slotNum;
+            if (slot < 0 || slot >= _slotCount) continue;
+
+            // 表示配列側に revision / cacheSeconds がある場合は上書き優先
+            string slideRev = ExtractRevisionString(itemDict, "revision");
+            if (!string.IsNullOrEmpty(slideRev))
+            {
+                parsedRevision[slot] = slideRev;
+            }
+            if (TryGetNumber(itemDict, "cacheSeconds", out double slideCacheNum) && slideCacheNum >= 0.0)
+            {
+                parsedCacheSeconds[slot] = (float)slideCacheNum;
+            }
+
+            // available: false のスロットは取得・表示対象外としてガード
+            if (!parsedAvailable[slot]) continue;
 
             float interval = fallbackInterval;
-            if (itemDict.TryGetValue("interval", TokenType.Double, out DataToken intToken))
+            if (TryGetNumber(itemDict, "interval", out double intVal))
             {
-                float parsedInt = (float)intToken.Double;
+                float parsedInt = (float)intVal;
                 if (parsedInt > 0f) interval = parsedInt;
             }
 
@@ -625,13 +677,133 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             validCount++;
         }
 
+        // 3. 全スロットのメタデータ差分・キャッシュ待機・破棄を反映してからデッキを適用
+        ApplyParsedSlotMetadata(parsedAvailable, parsedRevision, parsedCacheSeconds);
+
         int[] finalSlots = new int[validCount];
         float[] finalIntervals = new float[validCount];
-        Array.Copy(tempSlots, finalSlots, validCount);
-        Array.Copy(tempIntervals, finalIntervals, validCount);
+        if (validCount > 0)
+        {
+            Array.Copy(tempSlots, finalSlots, validCount);
+            Array.Copy(tempIntervals, finalIntervals, validCount);
+        }
 
         SetSlideDeck(finalSlots, finalIntervals);
         return true;
+    }
+
+    private void ApplyParsedSlotMetadata(bool[] parsedAvailable, string[] parsedRevision, float[] parsedCacheSeconds)
+    {
+        float now = Time.timeSinceLevelLoad;
+
+        for (int i = 0; i < _slotCount; i++)
+        {
+            bool prevAvailable = _slotAvailable[i];
+            bool nextAvailable = parsedAvailable[i];
+            string prevRev = _slotKnownRevision[i];
+            string nextRev = parsedRevision[i];
+            float cacheSec = Mathf.Max(0f, parsedCacheSeconds[i]);
+
+            _slotAvailable[i] = nextAvailable;
+
+            if (!nextAvailable)
+            {
+                _slotKnownRevision[i] = "";
+                _lowResNeedsRefresh[i] = false;
+                _lowResRefreshAt[i] = 0f;
+                _lowResFailed[i] = false;
+                _highResRefreshAt[i] = 0f;
+                DisposeHighResSlot(i);
+                DisposeLowResSlot(i);
+                continue;
+            }
+
+            bool revisionChanged = !string.IsNullOrEmpty(prevRev)
+                && !string.IsNullOrEmpty(nextRev)
+                && prevRev != nextRev;
+
+            if (revisionChanged)
+            {
+                // revision変化時は高画質キャッシュを破棄し、失敗フラグをリセットしてcacheSeconds後に再取得
+                DisposeHighResSlot(i);
+                _lowResFailed[i] = false;
+                _highResFailed[i] = false;
+                _highResRefreshAt[i] = now + cacheSec;
+
+                if (_lowResTextures[i] != null)
+                {
+                    _lowResNeedsRefresh[i] = true;
+                    _lowResRefreshAt[i] = now + cacheSec;
+                }
+                else
+                {
+                    _lowResNeedsRefresh[i] = false;
+                    _lowResRefreshAt[i] = now + cacheSec;
+                }
+            }
+            else if (_hasLoadedSlotMetadata && !prevAvailable && nextAvailable)
+            {
+                // 非配信から配信開始へ遷移した場合、失敗フラグをリセット（直前失敗時のみcacheSeconds待機）
+                bool wasFailed = _lowResFailed[i];
+                _lowResFailed[i] = false;
+                _highResFailed[i] = false;
+                _lowResNeedsRefresh[i] = _lowResTextures[i] != null;
+                _lowResRefreshAt[i] = wasFailed ? (now + cacheSec) : 0f;
+                _highResRefreshAt[i] = wasFailed ? (now + cacheSec) : 0f;
+            }
+
+            if (!string.IsNullOrEmpty(nextRev))
+            {
+                _slotKnownRevision[i] = nextRev;
+            }
+        }
+
+        _hasLoadedSlotMetadata = true;
+    }
+
+    private bool TryGetNumber(DataDictionary dict, string key, out double value)
+    {
+        value = 0.0;
+        if (dict == null || !dict.TryGetValue(key, out DataToken token)) return false;
+
+        switch (token.TokenType)
+        {
+            case TokenType.Double:
+                value = token.Double;
+                return true;
+            case TokenType.Float:
+                value = token.Float;
+                return true;
+            case TokenType.Int:
+                value = token.Int;
+                return true;
+            case TokenType.Long:
+                value = token.Long;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private string ExtractRevisionString(DataDictionary dict, string key)
+    {
+        if (dict == null || !dict.TryGetValue(key, out DataToken token)) return "";
+
+        switch (token.TokenType)
+        {
+            case TokenType.String:
+                return token.String != null ? token.String : "";
+            case TokenType.Double:
+                return token.Double.ToString();
+            case TokenType.Float:
+                return token.Float.ToString();
+            case TokenType.Int:
+                return token.Int.ToString();
+            case TokenType.Long:
+                return token.Long.ToString();
+            default:
+                return "";
+        }
     }
 
     private void ApplyInspectorPreset(int stateIndex)
@@ -670,7 +842,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         for (int i = 0; i < srcSlots.Length; i++)
         {
             int s = srcSlots[i];
-            if (s < 0 || s >= SlotCount) continue;
+            if (s < 0 || s >= _slotCount) continue;
+            _slotAvailable[s] = true;
 
             tempSlots[validCount] = s;
             tempIntervals[validCount] = defaultSlideInterval;
@@ -705,14 +878,22 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         int preservedIndex = -1;
         for (int i = 0; i < _activeSlots.Length; i++)
         {
-            if (_activeSlots[i] == prevSlot)
+            if (_activeSlots[i] == prevSlot && IsSlotDisplayable(_activeSlots[i]))
             {
                 preservedIndex = i;
                 break;
             }
         }
 
-        _currentSlideIndex = preservedIndex >= 0 ? preservedIndex : 0;
+        if (preservedIndex >= 0)
+        {
+            _currentSlideIndex = preservedIndex;
+        }
+        else
+        {
+            int firstDisplayable = FindNextDisplayableSlideIndex(0);
+            _currentSlideIndex = firstDisplayable >= 0 ? firstDisplayable : 0;
+        }
         DisplayCurrentSlide();
     }
 
