@@ -57,31 +57,46 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private float manualModeTimeout = 30.0f;
     [SerializeField] private float imageDownloadInterval = 5.5f;
 
-    // Image Cache
-    private Texture2D[] _lowResTextures = new Texture2D[SlotCount];
-    private IVRCImageDownload[] _lowResDownloads = new IVRCImageDownload[SlotCount];
-    private bool[] _lowResFailed = new bool[SlotCount];
-    private bool[] _lowResNeedsRefresh = new bool[SlotCount];
+    // Slot Metadata & Image Cache
+    private int _slotCount = DefaultSlotCount;
+    private bool[] _slotAvailable;
+    private string[] _slotKnownRevision;
 
-    private Texture2D[] _highResTextures = new Texture2D[SlotCount];
-    private IVRCImageDownload[] _highResDownloads = new IVRCImageDownload[SlotCount];
-    private float[] _highResLastUsedTime = new float[SlotCount];
-    private bool[] _highResFailed = new bool[SlotCount];
+    private Texture2D[] _lowResTextures;
+    private IVRCImageDownload[] _lowResDownloads;
+    private bool[] _lowResFailed;
+    private bool[] _lowResNeedsRefresh;
+    private float[] _lowResRefreshAt;
+
+    private Texture2D[] _highResTextures;
+    private IVRCImageDownload[] _highResDownloads;
+    private float[] _highResLastUsedTime;
+    private bool[] _highResFailed;
+    private float[] _highResRefreshAt;
 
     private VRCImageDownloader _imageDownloader;
     private IVRCImageDownload _activeImageDownload;
     private int _downloadingSlot = -1;
     private bool _downloadingHighRes = false;
+    private string _downloadingRevision = "";
+    private bool _isUntrustedProbeDownload = false;
     private float _lastImageRequestTime = -10f;
 
-    // JSON Cache & Queue
+    // JSON Cache & Unified Scheduler
     private string _cachedJsonString = "";
     private bool _hasFetchedJson = false;
+    private bool _hasLoadedSlotMetadata = false;
     private float _lastStringRequestTime = -10f;
     private bool _isJsonRequestPending = false;
+    private bool _isJsonInFlight = false;
+    private float _jsonInFlightStartTime = 0f;
     private float _jsonScheduledTime = 0f;
     private int _jsonRetryCount = 0;
     private int _lastServerHour = -1;
+
+    // Allow Untrusted URLs Block State
+    private bool _isUntrustedBlocked = false;
+    private bool _pendingUntrustedProbe = false;
 
     // Slide Rotation State
     private int[] _activeSlots = new int[0];
@@ -91,13 +106,14 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private float _initialWidth = 100f;
 
     // Radio & Interaction State
-    private int _lastRadioStateIndex = -1;
+    private int _lastRadioStateIndex = -999;
     private bool _isPlayerNear = false;
     private bool _isManualMode = false;
     private float _lastInteractTime = 0f;
 
     private void Start()
     {
+        InitializeSlotArrays();
         _imageDownloader = new VRCImageDownloader();
 
         if (targetImage != null)
@@ -108,10 +124,67 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         ApplyTextureToUI(defaultFallbackTexture);
 
+        DateTime serverTime = Networking.GetNetworkDateTime();
+        _lastServerHour = serverTime.Hour;
+
         int initialState = GetCurrentRadioStateIndex();
         _lastRadioStateIndex = initialState;
         OnRadioStateChanged(initialState);
     }
+
+    private void InitializeSlotArrays()
+    {
+        int lowLen = lowResUrls != null ? lowResUrls.Length : 0;
+        int highLen = highResUrls != null ? highResUrls.Length : 0;
+        _slotCount = Mathf.Max(DefaultSlotCount, Mathf.Max(lowLen, highLen));
+
+        _slotAvailable = new bool[_slotCount];
+        _slotKnownRevision = new string[_slotCount];
+
+        _lowResTextures = new Texture2D[_slotCount];
+        _lowResDownloads = new IVRCImageDownload[_slotCount];
+        _lowResFailed = new bool[_slotCount];
+        _lowResNeedsRefresh = new bool[_slotCount];
+        _lowResRefreshAt = new float[_slotCount];
+
+        _highResTextures = new Texture2D[_slotCount];
+        _highResDownloads = new IVRCImageDownload[_slotCount];
+        _highResLastUsedTime = new float[_slotCount];
+        _highResFailed = new bool[_slotCount];
+        _highResRefreshAt = new float[_slotCount];
+
+        for (int i = 0; i < _slotCount; i++)
+        {
+            _slotAvailable[i] = true;
+            _slotKnownRevision[i] = "";
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_activeImageDownload != null)
+        {
+            _activeImageDownload.Dispose();
+            _activeImageDownload = null;
+        }
+
+        DisposeAllHighRes();
+
+        if (_lowResDownloads != null)
+        {
+            for (int i = 0; i < _lowResDownloads.Length; i++)
+            {
+                DisposeLowResSlot(i);
+            }
+        }
+
+        if (_imageDownloader != null)
+        {
+            _imageDownloader.Dispose();
+            _imageDownloader = null;
+        }
+    }
+}
 
     private void OnDestroy()
     {
