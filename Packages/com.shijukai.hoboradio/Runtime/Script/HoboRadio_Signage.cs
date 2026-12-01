@@ -342,84 +342,225 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         // 取得済みJSONがあればローカルから該当系統を即座に適用
         if (!string.IsNullOrEmpty(_cachedJsonString))
         {
-            if (!TryApplyJsonForState(_cachedJsonString, stateIndex))
-            {
-                ApplyInspectorPreset(stateIndex);
-            }
+            TryApplyJsonForState(_cachedJsonString, stateIndex);
             return;
         }
 
-        // 未取得時は暫定プリセットで表示しつつ、通信競合を避けるため遅延してJSON取得を予約
-        ApplyInspectorPreset(stateIndex);
-        if (!_hasFetchedJson && !_isJsonRequestPending)
+        // 未取得時は暫定プリセットによるフライング取得を行わず、フォールバック表示のままJSON取得を待機
+        SetSlideDeck(new int[0], new float[0]);
+
+        if (!_hasFetchedJson && !_isJsonRequestPending && !_isJsonInFlight && !_isUntrustedBlocked)
         {
-            _jsonRetryCount = 0;
-            _jsonScheduledTime = Time.timeSinceLevelLoad + jsonFetchDelay;
-            _isJsonRequestPending = true;
+            float initialDelay = ComputeInitialJsonFetchDelay();
+            ScheduleJsonFetch(Time.timeSinceLevelLoad + initialDelay, true);
         }
+    }
+
+    private float ComputeInitialJsonFetchDelay()
+    {
+        float delay = Mathf.Max(0f, jsonFetchDelay);
+        DateTime serverTime = Networking.GetNetworkDateTime();
+
+        // 正時00分00〜14秒に入室した場合は、正時更新（6〜15秒後）と初回取得を1回に統合して取りこぼしを防止
+        if (serverTime.Minute == 0 && serverTime.Second < 15)
+        {
+            float targetSec = UnityEngine.Random.Range(6f, 15f);
+            float waitToHourly = targetSec - serverTime.Second;
+            if (waitToHourly > delay)
+            {
+                delay = waitToHourly;
+            }
+        }
+
+        return delay;
     }
 
     private void ScheduleHourlyRefresh()
     {
-        for (int i = 0; i < SlotCount; i++)
-        {
-            _lowResNeedsRefresh[i] = _lowResTextures[i] != null;
-            _lowResFailed[i] = false;
-        }
-        DisposeAllHighRes();
-        DisplayCurrentSlide();
-
         bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
         if (!useInspectorPreset && hasValidJsonUrl)
         {
             // Controller/Fetcherの正時通信（0〜5秒）およびレート制限（5秒）との競合回避
+            // 定期ポーリングより早い時刻へ上書きすることで重複リクエストを防止
+            ScheduleJsonFetch(Time.timeSinceLevelLoad + UnityEngine.Random.Range(6f, 15f), true);
+            return;
+        }
+
+        // Inspectorプリセット運用時のみ全スロットの再取得を予約
+        for (int i = 0; i < _slotCount; i++)
+        {
+            _lowResNeedsRefresh[i] = _lowResTextures[i] != null;
+            _lowResRefreshAt[i] = 0f;
+            _lowResFailed[i] = false;
+        }
+        DisposeAllHighRes();
+        DisplayCurrentSlide();
+    }
+
+    private void ScheduleJsonFetch(float targetTime, bool resetRetry)
+    {
+        bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
+        if (useInspectorPreset || !hasValidJsonUrl || _isUntrustedBlocked) return;
+
+        if (resetRetry)
+        {
             _jsonRetryCount = 0;
-            _jsonScheduledTime = Time.timeSinceLevelLoad + UnityEngine.Random.Range(6f, 15f);
+        }
+
+        if (!_isJsonRequestPending || targetTime < _jsonScheduledTime)
+        {
+            _jsonScheduledTime = targetTime;
             _isJsonRequestPending = true;
         }
     }
 
+    private void ScheduleNextPeriodicPolling()
+    {
+        float pollingInterval = Mathf.Max(30.0f, jsonPollingInterval);
+        ScheduleJsonFetch(Time.timeSinceLevelLoad + pollingInterval, true);
+    }
+
     private void ProcessJsonQueue()
     {
+        if (_isUntrustedBlocked) return;
+
+        if (_isJsonInFlight)
+        {
+            if (Time.timeSinceLevelLoad - _jsonInFlightStartTime >= JsonInFlightTimeout)
+            {
+                _isJsonInFlight = false;
+                ScheduleNextPeriodicPolling();
+            }
+            return;
+        }
+
         if (!_isJsonRequestPending) return;
         if (Time.timeSinceLevelLoad < _jsonScheduledTime) return;
         if (Time.timeSinceLevelLoad - _lastStringRequestTime < 5.5f) return;
 
+        if (signageJsonUrl == null || string.IsNullOrEmpty(signageJsonUrl.Get()))
+        {
+            _isJsonRequestPending = false;
+            return;
+        }
+
+        // 正時直前（59分55秒以降）の定期ポーリングはスキップし、直後の正時再取得（00分6〜15秒）へ統合
+        if (_hasFetchedJson)
+        {
+            DateTime serverTime = Networking.GetNetworkDateTime();
+            if (serverTime.Minute == 59 && serverTime.Second >= 55)
+            {
+                _isJsonRequestPending = false;
+                return;
+            }
+        }
+
         _isJsonRequestPending = false;
-
-        if (signageJsonUrl == null || string.IsNullOrEmpty(signageJsonUrl.Get())) return;
-
+        _isJsonInFlight = true;
+        _jsonInFlightStartTime = Time.timeSinceLevelLoad;
         _lastStringRequestTime = Time.timeSinceLevelLoad;
         VRCStringDownloader.LoadUrl(signageJsonUrl, (IUdonEventReceiver)this);
     }
 
     public override void OnStringLoadSuccess(IVRCStringDownload result)
     {
-        if (result == null || string.IsNullOrEmpty(result.Result)) return;
+        _isJsonInFlight = false;
+
+        if (result == null || string.IsNullOrEmpty(result.Result))
+        {
+            ScheduleNextPeriodicPolling();
+            return;
+        }
 
         _hasFetchedJson = true;
+        _isUntrustedBlocked = false;
+        _pendingUntrustedProbe = false;
         _jsonRetryCount = 0;
         _cachedJsonString = result.Result;
+
         if (!useInspectorPreset)
         {
-            if (!TryApplyJsonForState(_cachedJsonString, _lastRadioStateIndex))
-            {
-                ApplyInspectorPreset(_lastRadioStateIndex);
-            }
+            TryApplyJsonForState(_cachedJsonString, _lastRadioStateIndex);
         }
+
+        ScheduleNextPeriodicPolling();
     }
 
     public override void OnStringLoadError(IVRCStringDownload result)
     {
-        Debug.LogWarning($"[HoboRadio_Signage] JSON Load Error: {(result != null ? result.Error : "Unknown")}");
+        _isJsonInFlight = false;
+
+        int errorCode = result != null ? result.ErrorCode : -1;
+        string errorMessage = (result != null && result.Error != null) ? result.Error : "Unknown";
+        Debug.LogWarning($"[HoboRadio_Signage] JSON Load Error: code={errorCode}, error={errorMessage}");
+
+        if (IsStringAccessDenied(errorMessage))
+        {
+            SetUntrustedBlocked(true);
+            return;
+        }
 
         bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
-        if (!useInspectorPreset && hasValidJsonUrl && !_isJsonRequestPending && _jsonRetryCount < 3)
+        if (!useInspectorPreset && hasValidJsonUrl)
         {
-            _jsonRetryCount++;
-            _jsonScheduledTime = Time.timeSinceLevelLoad + 10.0f;
-            _isJsonRequestPending = true;
+            if (_jsonRetryCount < 3)
+            {
+                _jsonRetryCount++;
+                ScheduleJsonFetch(Time.timeSinceLevelLoad + 10.0f, false);
+            }
+            else
+            {
+                // 公式ドキュメントにOnStringLoadErrorの文言仕様がないため、未取得かつHTTPコード0連続失敗時のみ画像1枚でAccessDeniedを検証
+                if (!_hasFetchedJson && errorCode == 0)
+                {
+                    _pendingUntrustedProbe = true;
+                }
+                ScheduleNextPeriodicPolling();
+            }
         }
+    }
+
+    private bool IsStringAccessDenied(string errorMessage)
+    {
+        if (string.IsNullOrEmpty(errorMessage)) return false;
+
+        string lower = errorMessage.ToLower();
+        return lower.Contains("untrusted")
+            || lower.Contains("access denied")
+            || lower.Contains("accessdenied")
+            || lower.Contains("not allowed")
+            || lower.Contains("denied");
+    }
+
+    private void SetUntrustedBlocked(bool blocked)
+    {
+        _isUntrustedBlocked = blocked;
+        if (blocked)
+        {
+            _isJsonRequestPending = false;
+            _pendingUntrustedProbe = false;
+            DisposeAllHighRes();
+        }
+        DisplayCurrentSlide();
+    }
+
+    private void RetryAfterUntrustedBlock()
+    {
+        _isUntrustedBlocked = false;
+        _pendingUntrustedProbe = false;
+
+        for (int i = 0; i < _slotCount; i++)
+        {
+            _lowResFailed[i] = false;
+            _highResFailed[i] = false;
+        }
+
+        bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
+        if (!useInspectorPreset && hasValidJsonUrl)
+        {
+            ScheduleJsonFetch(Time.timeSinceLevelLoad, true);
+        }
+        DisplayCurrentSlide();
     }
 
     private string GetStateJsonKey(int stateIndex)
