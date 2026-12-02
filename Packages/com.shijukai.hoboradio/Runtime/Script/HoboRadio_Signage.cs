@@ -1088,7 +1088,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 }
 
                 // 2. 現在表示スロットの軽量版をダウンロード中、または未取得で取得待機中
-                bool isDownloadingCurrentSd = _activeImageDownload != null
+                bool isDownloadingCurrentSd = _lowResTextures[currentSlot] == null
+                    && _activeImageDownload != null
                     && !_downloadingHighRes
                     && _downloadingSlot == currentSlot;
                 bool isWaitingInitialSd = _lowResTextures[currentSlot] == null
@@ -1103,11 +1104,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             }
         }
 
-        // 3. JSONメタデータ取得中（定期ポーリングの待機時間は除外し、通信中および初回未取得待機中のみ表示）
+        // 3. 初回JSONメタデータ取得中のみ表示（2回目以降の定期ポーリング・正時更新は裏で処理）
         bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
         if (!useInspectorPreset && hasValidJsonUrl)
         {
-            if (_isJsonInFlight || (!_hasFetchedJson && _isJsonRequestPending))
+            if (!_hasFetchedJson && (_isJsonInFlight || _isJsonRequestPending))
             {
                 return LoadingTextJson;
             }
