@@ -2,6 +2,7 @@ using System;
 using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using VRC.SDK3.Data;
 using VRC.SDK3.Image;
 using VRC.SDK3.StringLoading;
@@ -15,6 +16,9 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private const int DefaultChannelCount = 4;
     private const int OfflineStateIndex = -1;
     private const float JsonInFlightTimeout = 60.0f;
+    private const string LoadingTextJson = "LOADING ...";
+    private const string LoadingTextSdImage = "LOADING SD IMAGE...";
+    private const string LoadingTextHdImage = "LOADING HD IMAGE...";
 
     [Header("--- 連携・表示UI設定 ---")]
     [SerializeField] private HoboRadio_Controller radioController;
@@ -26,6 +30,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private float fixedDisplayWidth = 0f;
     [Tooltip("基準枠の縦横比（幅÷高さ）。3:4基準枠は0.75。これより縦長な画像は基準枠の高さ上限に収めて左右余白を設けます")]
     [SerializeField] private float baseFrameAspect = 0.75f;
+    [Tooltip("読み込み中表示の親オブジェクト（表示切り替え用。未設定時は loadingText の GameObject を使用）")]
+    [SerializeField] private GameObject loadingRoot;
+    [SerializeField] private TextMeshProUGUI loadingText;
+    [Tooltip("手動操作モード中に表示する左右送りボタンの親オブジェクト（通常時は自動非表示）")]
+    [SerializeField] private GameObject navigationRoot;
 
     [Header("--- 固定URL設定（最大16スロット） ---")]
     [SerializeField]

@@ -572,41 +572,52 @@ MonoBehaviour:
   radioController: {fileID: 0}
   targetImage: {fileID: 6159113020488787889}
   defaultFallbackTexture: {fileID: 2800000, guid: d5c59ef53d3185244916e3ff1133ed22, type: 3}
+  untrustedUrlTexture: {fileID: 2800000, guid: a842b66ed63d402439867c93a926df12, type: 3}
   fixedDisplayWidth: 0
+  baseFrameAspect: 0.75
   lowResUrls:
+  - url: https://site.shijukairadio.com/media/world/timetable/low/ch1.png
+  - url: https://site.shijukairadio.com/media/world/timetable/low/ch2.png
+  - url: https://site.shijukairadio.com/media/world/timetable/low/ch3.png
+  - url: https://site.shijukairadio.com/media/world/timetable/low/ch4.png
+  - url: https://site.shijukairadio.com/media/world/onair/low/ch1.png
+  - url: https://site.shijukairadio.com/media/world/onair/low/ch2.png
+  - url: https://site.shijukairadio.com/media/world/onair/low/ch3.png
+  - url: https://site.shijukairadio.com/media/world/onair/low/ch4.png
+  - url: https://site.shijukairadio.com/media/world/ads/low/1.png
+  - url: https://site.shijukairadio.com/media/world/ads/low/2.png
+  - url: https://site.shijukairadio.com/media/world/ads/low/3.png
+  - url: https://site.shijukairadio.com/media/world/ads/low/4.png
+  - url: https://site.shijukairadio.com/media/world/posters/low/1.png
+  - url: https://site.shijukairadio.com/media/world/posters/low/2.png
+  - url: https://site.shijukairadio.com/media/world/posters/low/3.png
+  - url: https://site.shijukairadio.com/media/world/posters/low/4.png
+  highResUrls:
   - url: https://site.shijukairadio.com/media/world/timetable/ch1.png
   - url: https://site.shijukairadio.com/media/world/timetable/ch2.png
-  - url: 
+  - url: https://site.shijukairadio.com/media/world/timetable/ch3.png
   - url: https://site.shijukairadio.com/media/world/timetable/ch4.png
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  highResUrls:
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
-  - url: 
+  - url: https://site.shijukairadio.com/media/world/onair/ch1.png
+  - url: https://site.shijukairadio.com/media/world/onair/ch2.png
+  - url: https://site.shijukairadio.com/media/world/onair/ch3.png
+  - url: https://site.shijukairadio.com/media/world/onair/ch4.png
+  - url: https://site.shijukairadio.com/media/world/ads/1.png
+  - url: https://site.shijukairadio.com/media/world/ads/2.png
+  - url: https://site.shijukairadio.com/media/world/ads/3.png
+  - url: https://site.shijukairadio.com/media/world/ads/4.png
+  - url: https://site.shijukairadio.com/media/world/posters/1.png
+  - url: https://site.shijukairadio.com/media/world/posters/2.png
+  - url: https://site.shijukairadio.com/media/world/posters/3.png
+  - url: https://site.shijukairadio.com/media/world/posters/4.png
   signageJsonUrl:
-    url: 
+    url: https://site.shijukairadio.com/media/world/signage.json
   defaultSlideInterval: 10
   jsonFetchDelay: 3
-  useInspectorPreset: 1
+  jsonPollingInterval: 180
+  useInspectorPreset: 0
   ch1Slots: 00000000
   ch2Slots: 01000000
-  ch3Slots: 03000000
+  ch3Slots: 06000000
   ch4Slots: 03000000
   offlineSlots: 000000000100000003000000
   maxHighResCache: 3
