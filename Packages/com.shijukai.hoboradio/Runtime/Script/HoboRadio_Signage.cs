@@ -981,12 +981,14 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             Texture2D noticeTex = untrustedUrlTexture != null ? untrustedUrlTexture : defaultFallbackTexture;
             ApplyTextureToUI(noticeTex);
+            UpdateLoadingIndicator();
             return;
         }
 
         if (_activeSlots.Length == 0)
         {
             ApplyTextureToUI(defaultFallbackTexture);
+            UpdateLoadingIndicator();
             return;
         }
 
@@ -1002,6 +1004,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if (fallbackIdx < 0)
             {
                 ApplyTextureToUI(defaultFallbackTexture);
+                UpdateLoadingIndicator();
                 return;
             }
             _currentSlideIndex = fallbackIdx;
@@ -1014,6 +1017,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             {
                 _highResLastUsedTime[slot] = Time.timeSinceLevelLoad;
                 ApplyTextureToUI(_highResTextures[slot]);
+                UpdateLoadingIndicator();
                 return;
             }
         }
@@ -1021,10 +1025,77 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (_lowResTextures[slot] != null)
         {
             ApplyTextureToUI(_lowResTextures[slot]);
+            UpdateLoadingIndicator();
             return;
         }
 
         ApplyTextureToUI(defaultFallbackTexture);
+        UpdateLoadingIndicator();
+    }
+
+    private void UpdateLoadingIndicator()
+    {
+        if (loadingRoot == null && loadingText == null) return;
+
+        string message = ResolveLoadingMessage();
+        bool visible = !string.IsNullOrEmpty(message);
+
+        if (visible && loadingText != null && loadingText.text != message)
+        {
+            loadingText.text = message;
+        }
+
+        GameObject targetObj = loadingRoot != null ? loadingRoot : loadingText.gameObject;
+        if (targetObj != null && targetObj.activeSelf != visible)
+        {
+            targetObj.SetActive(visible);
+        }
+    }
+
+    private string ResolveLoadingMessage()
+    {
+        if (_isUntrustedBlocked) return "";
+
+        if (_activeSlots.Length > 0 && _currentSlideIndex >= 0 && _currentSlideIndex < _activeSlots.Length)
+        {
+            int currentSlot = _activeSlots[_currentSlideIndex];
+            if (currentSlot >= 0 && currentSlot < _slotCount && _slotAvailable[currentSlot])
+            {
+                // 1. 現在表示スロットの高画質版をダウンロード中
+                if ((_isPlayerNear || _isManualMode)
+                    && _activeImageDownload != null
+                    && _downloadingHighRes
+                    && _downloadingSlot == currentSlot)
+                {
+                    return LoadingTextHdImage;
+                }
+
+                // 2. 現在表示スロットの軽量版をダウンロード中、または未取得で取得待機中
+                bool isDownloadingCurrentSd = _activeImageDownload != null
+                    && !_downloadingHighRes
+                    && _downloadingSlot == currentSlot;
+                bool isWaitingInitialSd = _lowResTextures[currentSlot] == null
+                    && !_lowResFailed[currentSlot]
+                    && GetValidUrl(lowResUrls, currentSlot) != null;
+
+                if (isDownloadingCurrentSd || isWaitingInitialSd)
+                {
+                    return LoadingTextSdImage;
+                }
+            }
+        }
+
+        // 3. JSONメタデータ取得中（定期ポーリングの待機時間は除外し、通信中および初回未取得待機中のみ表示）
+        bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
+        if (!useInspectorPreset && hasValidJsonUrl)
+        {
+            if (_isJsonInFlight || (!_hasFetchedJson && _isJsonRequestPending))
+            {
+                return LoadingTextJson;
+            }
+        }
+
+        return "";
     }
 
     private bool IsSlotDisplayable(int slot)
@@ -1046,6 +1117,20 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         for (int offset = 0; offset < count; offset++)
         {
             int idx = (startIndex + offset) % count;
+            if (IsSlotDisplayable(_activeSlots[idx]))
+            {
+                return idx;
+            }
+        }
+
+        private int FindPrevDisplayableSlideIndex(int startIndex)
+    {
+        int count = _activeSlots.Length;
+        if (count == 0) return -1;
+
+        for (int offset = 0; offset < count; offset++)
+        {
+            int idx = (startIndex - offset + count) % count;
             if (IsSlotDisplayable(_activeSlots[idx]))
             {
                 return idx;
@@ -1211,6 +1296,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _lowResNeedsRefresh[slot] = false;
         }
         _activeImageDownload = _imageDownloader.DownloadImage(url, null, (IUdonEventReceiver)this, null);
+        UpdateLoadingIndicator();
     }
 
     public override void OnImageLoadSuccess(IVRCImageDownload result)
@@ -1229,12 +1315,14 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (wasProbe)
         {
             result.Dispose();
+            UpdateLoadingIndicator();
             return;
         }
 
         if (slot < 0 || slot >= _slotCount || result.Result == null || !_slotAvailable[slot])
         {
             result.Dispose();
+            UpdateLoadingIndicator();
             return;
         }
 
@@ -1248,6 +1336,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if ((!_isPlayerNear && !_isManualMode) || isStaleRevision)
             {
                 result.Dispose();
+                UpdateLoadingIndicator();
                 return;
             }
 
@@ -1282,6 +1371,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (_activeSlots.Length > 0 && _activeSlots[_currentSlideIndex] == slot)
         {
             DisplayCurrentSlide();
+        }
+        else
+        {
+            UpdateLoadingIndicator();
         }
     }
 
@@ -1336,6 +1429,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 }
             }
             DisplayCurrentSlide();
+        }
+        else
+        {
+            UpdateLoadingIndicator();
         }
     }
 
