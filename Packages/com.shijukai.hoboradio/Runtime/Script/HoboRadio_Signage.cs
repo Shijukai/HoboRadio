@@ -1063,13 +1063,26 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             int currentSlot = _activeSlots[_currentSlideIndex];
             if (currentSlot >= 0 && currentSlot < _slotCount && _slotAvailable[currentSlot])
             {
-                // 1. 現在表示スロットの高画質版をダウンロード中
-                if ((_isPlayerNear || _isManualMode)
-                    && _activeImageDownload != null
-                    && _downloadingHighRes
-                    && _downloadingSlot == currentSlot)
+                float now = Time.timeSinceLevelLoad;
+
+                // 1. 現在表示スロットの高画質版をダウンロード中、またはレート制限による取得待機中
+                if (_isPlayerNear || _isManualMode)
                 {
-                    return LoadingTextHdImage;
+                    bool isDownloadingCurrentHd = _activeImageDownload != null
+                        && _downloadingHighRes
+                        && _downloadingSlot == currentSlot;
+                    VRCUrl lowUrl = GetValidUrl(lowResUrls, currentSlot);
+                    VRCUrl highUrl = GetValidUrl(highResUrls, currentSlot);
+                    bool hasDistinctHighUrl = highUrl != null && (lowUrl == null || highUrl.Get() != lowUrl.Get());
+                    bool isWaitingCurrentHd = hasDistinctHighUrl
+                        && _highResTextures[currentSlot] == null
+                        && !_highResFailed[currentSlot]
+                        && now >= _highResRefreshAt[currentSlot];
+
+                    if (isDownloadingCurrentHd || isWaitingCurrentHd)
+                    {
+                        return LoadingTextHdImage;
+                    }
                 }
 
                 // 2. 現在表示スロットの軽量版をダウンロード中、または未取得で取得待機中
@@ -1078,6 +1091,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                     && _downloadingSlot == currentSlot;
                 bool isWaitingInitialSd = _lowResTextures[currentSlot] == null
                     && !_lowResFailed[currentSlot]
+                    && now >= _lowResRefreshAt[currentSlot]
                     && GetValidUrl(lowResUrls, currentSlot) != null;
 
                 if (isDownloadingCurrentSd || isWaitingInitialSd)
