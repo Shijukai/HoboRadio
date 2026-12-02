@@ -418,6 +418,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             float initialDelay = ComputeInitialJsonFetchDelay();
             ScheduleJsonFetch(Time.timeSinceLevelLoad + initialDelay, true);
+            UpdateLoadingIndicator();
         }
     }
 
@@ -496,6 +497,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             {
                 _isJsonInFlight = false;
                 ScheduleNextPeriodicPolling();
+                UpdateLoadingIndicator();
             }
             return;
         }
@@ -1312,7 +1314,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _downloadingRevision = "";
         _isUntrustedProbeDownload = false;
 
-        if (result == null) return;
+        if (result == null)
+        {
+            UpdateLoadingIndicator();
+            return;
+        }
 
         if (wasProbe)
         {
@@ -1405,7 +1411,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             return;
         }
 
-        if (wasProbe) return;
+        if (wasProbe)
+        {
+            UpdateLoadingIndicator();
+            return;
+        }
 
         if (slot >= 0 && slot < _slotCount)
         {
