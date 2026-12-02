@@ -951,6 +951,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (_activeSlots.Length == 0)
         {
             _currentSlideIndex = 0;
+            _isManualMode = false;
+            SetNavigationVisible(false);
             DisplayCurrentSlide();
             return;
         }
