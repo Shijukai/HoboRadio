@@ -525,6 +525,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isJsonInFlight = true;
         _jsonInFlightStartTime = Time.timeSinceLevelLoad;
         _lastStringRequestTime = Time.timeSinceLevelLoad;
+        UpdateLoadingIndicator();
         VRCStringDownloader.LoadUrl(signageJsonUrl, (IUdonEventReceiver)this);
     }
 
@@ -534,6 +535,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         if (result == null || string.IsNullOrEmpty(result.Result))
         {
+            UpdateLoadingIndicator();
             ScheduleNextPeriodicPolling();
             return;
         }
@@ -554,6 +556,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _cachedJsonString = result.Result;
         }
 
+        UpdateLoadingIndicator();
         ScheduleNextPeriodicPolling();
     }
 
@@ -589,6 +592,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 ScheduleNextPeriodicPolling();
             }
         }
+
+        UpdateLoadingIndicator();
     }
 
     private bool IsStringAccessDenied(string errorMessage)
@@ -610,6 +615,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             _isJsonRequestPending = false;
             _pendingUntrustedProbe = false;
+            _isManualMode = false;
+            SetNavigationVisible(false);
             DisposeAllHighRes();
         }
         DisplayCurrentSlide();
