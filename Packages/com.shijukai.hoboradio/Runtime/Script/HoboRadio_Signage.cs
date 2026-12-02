@@ -35,6 +35,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private TextMeshProUGUI loadingText;
     [Tooltip("手動操作モード中に表示する左右送りボタンの親オブジェクト（通常時は自動非表示）")]
     [SerializeField] private GameObject navigationRoot;
+    [Tooltip("通常時にインタラクトを受け付けるオブジェクト（例: Col_Interact）。手動操作モード中は非表示にし、離脱時に再表示します")]
+    [SerializeField] private GameObject interactTarget;
 
     [Header("--- 固定URL設定（最大16スロット） ---")]
     [SerializeField]
@@ -169,7 +171,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         }
 
         ApplyTextureToUI(defaultFallbackTexture);
-        SetNavigationVisible(false);
+        SetManualModeUi(false);
 
         DateTime serverTime = Networking.GetNetworkDateTime();
         _lastServerHour = serverTime.Hour;
@@ -303,7 +305,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
-        SetNavigationVisible(true);
+        SetManualModeUi(true);
         DisplayCurrentSlide();
     }
 
@@ -314,7 +316,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
-        SetNavigationVisible(true);
+        SetManualModeUi(true);
 
         int prevIdx = FindPrevDisplayableSlideIndex((_currentSlideIndex - 1 + _activeSlots.Length) % _activeSlots.Length);
         if (prevIdx >= 0)
@@ -331,7 +333,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
-        SetNavigationVisible(true);
+        SetManualModeUi(true);
 
         int nextIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
         if (nextIdx >= 0)
@@ -351,16 +353,21 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     {
         _isPlayerNear = false;
         _isManualMode = false;
-        SetNavigationVisible(false);
+        SetManualModeUi(false);
         DisposeAllHighRes();
         DisplayCurrentSlide();
     }
 
-    private void SetNavigationVisible(bool visible)
+    private void SetManualModeUi(bool isManual)
     {
-        if (navigationRoot != null && navigationRoot.activeSelf != visible)
+        if (navigationRoot != null && navigationRoot.activeSelf != isManual)
         {
-            navigationRoot.SetActive(visible);
+            navigationRoot.SetActive(isManual);
+        }
+
+        if (interactTarget != null && interactTarget.activeSelf == isManual)
+        {
+            interactTarget.SetActive(!isManual);
         }
     }
 
@@ -604,7 +611,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _isJsonRequestPending = false;
             _pendingUntrustedProbe = false;
             _isManualMode = false;
-            SetNavigationVisible(false);
+            SetManualModeUi(false);
             DisposeAllHighRes();
         }
         DisplayCurrentSlide();
@@ -938,7 +945,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             _currentSlideIndex = 0;
             _isManualMode = false;
-            SetNavigationVisible(false);
+            SetManualModeUi(false);
             DisplayCurrentSlide();
             return;
         }
