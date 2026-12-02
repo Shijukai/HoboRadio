@@ -1122,8 +1122,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 return idx;
             }
         }
+        return -1;
+    }
 
-        private int FindPrevDisplayableSlideIndex(int startIndex)
+    private int FindPrevDisplayableSlideIndex(int startIndex)
     {
         int count = _activeSlots.Length;
         if (count == 0) return -1;
