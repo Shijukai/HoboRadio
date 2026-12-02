@@ -169,7 +169,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private int _lastRadioStateIndex = -999;
     private bool _isPlayerNear = false;
     private bool _isManualMode = false;
-    private float _lastInteractTime = 0f;
+    private float _lastInteractTime = -10f;
     private float _nextDistanceCheckTime = 0f;
     private float _manualExitDistance = 0f;
 
