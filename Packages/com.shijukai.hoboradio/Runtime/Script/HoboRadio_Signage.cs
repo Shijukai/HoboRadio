@@ -329,7 +329,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     public void OnSignagePrev()
     {
-        if (_isUntrustedBlocked || _activeSlots.Length == 0) return;
+        if (_isUntrustedBlocked || !HasMultipleDisplayableSlides()) return;
 
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
@@ -346,7 +346,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     public void OnSignageNext()
     {
-        if (_isUntrustedBlocked || _activeSlots.Length == 0) return;
+        if (_isUntrustedBlocked || !HasMultipleDisplayableSlides()) return;
 
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
@@ -461,15 +461,40 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     private void SetManualModeUi(bool isManual)
     {
-        if (navigationRoot != null && navigationRoot.activeSelf != isManual)
+        bool showNavigation = isManual && HasMultipleDisplayableSlides();
+        if (navigationRoot != null && navigationRoot.activeSelf != showNavigation)
         {
-            navigationRoot.SetActive(isManual);
+            navigationRoot.SetActive(showNavigation);
         }
 
         if (interactTarget != null && interactTarget.activeSelf == isManual)
         {
             interactTarget.SetActive(!isManual);
         }
+    }
+
+    private bool HasMultipleDisplayableSlides()
+    {
+        int count = _activeSlots.Length;
+        if (count <= 1) return false;
+
+        int firstSlot = -1;
+        for (int i = 0; i < count; i++)
+        {
+            int slot = _activeSlots[i];
+            if (!IsSlotDisplayable(slot)) continue;
+
+            if (firstSlot < 0)
+            {
+                firstSlot = slot;
+            }
+            else if (slot != firstSlot)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int GetCurrentRadioStateIndex()
@@ -1072,6 +1097,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             int firstDisplayable = FindNextDisplayableSlideIndex(0);
             _currentSlideIndex = firstDisplayable >= 0 ? firstDisplayable : 0;
         }
+        if (_isManualMode)
+        {
+            SetManualModeUi(true);
+        }
         DisplayCurrentSlide();
     }
 
@@ -1550,6 +1579,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             {
                 _lowResFailed[slot] = true;
             }
+        }
+
+        if (_isManualMode)
+        {
+            SetManualModeUi(true);
         }
 
         if (_activeSlots.Length > 0 && _activeSlots[_currentSlideIndex] == slot)
