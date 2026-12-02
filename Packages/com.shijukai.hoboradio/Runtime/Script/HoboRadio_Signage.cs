@@ -317,7 +317,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             return;
         }
 
-        if (_activeSlots.Length == 0) return;
+        if (_activeSlots.Length == 0 || FindNextDisplayableSlideIndex(0) < 0) return;
 
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
@@ -1103,6 +1103,12 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             int fallbackIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
             if (fallbackIdx < 0)
             {
+                if (_isManualMode)
+                {
+                    _isManualMode = false;
+                    _manualExitDistance = 0f;
+                    SetManualModeUi(false);
+                }
                 ApplyTextureToUI(defaultFallbackTexture);
                 UpdateLoadingIndicator();
                 return;
