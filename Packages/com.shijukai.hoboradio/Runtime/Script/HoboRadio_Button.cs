@@ -13,7 +13,6 @@ public enum RadioButtonType
     Rewind,
     Debug,
     SignageInteract,
-    SignageTrigger,
 }
 
 [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
@@ -24,19 +23,6 @@ public class HoboRadio_Button : UdonSharpBehaviour
 
     [SerializeField]
     private RadioButtonType buttonType;
-
-    private void Start()
-    {
-        switch (buttonType)
-        {
-            case RadioButtonType.SignageTrigger:
-                DisableInteractive = true;
-                break;
-            default:
-                DisableInteractive = false;
-                break;
-        }
-    }
 
     public override void Interact()
     {
@@ -71,36 +57,5 @@ public class HoboRadio_Button : UdonSharpBehaviour
             case RadioButtonType.SignageInteract:
                 targetUdon.SendCustomEvent("OnSignageInteract");
                 break;
-            case RadioButtonType.SignageTrigger:
-                break;
         }
     }
-
-    public override void OnPlayerTriggerEnter(VRCPlayerApi player)
-    {
-        if (targetUdon == null || player == null || !player.isLocal) return;
-
-        switch (buttonType)
-        {
-            case RadioButtonType.SignageTrigger:
-                targetUdon.SendCustomEvent("OnPlayerApproachEnter");
-                break;
-            default:
-                break;
-        }
-    }
-
-    public override void OnPlayerTriggerExit(VRCPlayerApi player)
-    {
-        if (targetUdon == null || player == null || !player.isLocal) return;
-
-        switch (buttonType)
-        {
-            case RadioButtonType.SignageTrigger:
-                targetUdon.SendCustomEvent("OnPlayerApproachExit");
-                break;
-            default:
-                break;
-        }
-    }
-}
