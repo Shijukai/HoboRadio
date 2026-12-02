@@ -361,18 +361,6 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         DisplayCurrentSlide();
     }
 
-    public void OnPlayerApproachEnter()
-    {
-        if (!enableApproachHighRes) return;
-        _isPlayerNear = true;
-        DisplayCurrentSlide();
-    }
-
-    public void OnPlayerApproachExit()
-    {
-        ExitInteractionAndApproach();
-    }
-
     private void ExitInteractionAndApproach()
     {
         bool changed = _isPlayerNear || _isManualMode;
