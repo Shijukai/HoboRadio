@@ -170,6 +170,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         }
 
         ApplyTextureToUI(defaultFallbackTexture);
+        SetNavigationVisible(false);
 
         DateTime serverTime = Networking.GetNetworkDateTime();
         _lastServerHour = serverTime.Hour;
@@ -271,12 +272,13 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (_isManualMode && Time.timeSinceLevelLoad - _lastInteractTime >= manualModeTimeout)
         {
             _isManualMode = false;
+            SetNavigationVisible(false);
             _slideTimer = 0f;
             if (!_isPlayerNear)
             {
                 DisposeAllHighRes();
-                DisplayCurrentSlide();
             }
+            DisplayCurrentSlide();
         }
 
         // 5. 自動ローテーションタイマー
@@ -315,6 +317,35 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
+        SetNavigationVisible(true);
+        DisplayCurrentSlide();
+    }
+
+    public void OnSignagePrev()
+    {
+        if (_isUntrustedBlocked || _activeSlots.Length == 0) return;
+
+        _isManualMode = true;
+        _lastInteractTime = Time.timeSinceLevelLoad;
+        _slideTimer = 0f;
+        SetNavigationVisible(true);
+
+        int prevIdx = FindPrevDisplayableSlideIndex((_currentSlideIndex - 1 + _activeSlots.Length) % _activeSlots.Length);
+        if (prevIdx >= 0)
+        {
+            _currentSlideIndex = prevIdx;
+        }
+        DisplayCurrentSlide();
+    }
+
+    public void OnSignageNext()
+    {
+        if (_isUntrustedBlocked || _activeSlots.Length == 0) return;
+
+        _isManualMode = true;
+        _lastInteractTime = Time.timeSinceLevelLoad;
+        _slideTimer = 0f;
+        SetNavigationVisible(true);
 
         int nextIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
         if (nextIdx >= 0)
@@ -334,8 +365,17 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     {
         _isPlayerNear = false;
         _isManualMode = false;
+        SetNavigationVisible(false);
         DisposeAllHighRes();
         DisplayCurrentSlide();
+    }
+
+    private void SetNavigationVisible(bool visible)
+    {
+        if (navigationRoot != null && navigationRoot.activeSelf != visible)
+        {
+            navigationRoot.SetActive(visible);
+        }
     }
 
     private int GetCurrentRadioStateIndex()
