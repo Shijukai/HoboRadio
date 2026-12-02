@@ -101,7 +101,6 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     [Header("--- メモリ・通信・操作パラメータ ---")]
     [SerializeField] private int maxHighResCache = 3;
-    [SerializeField] private float manualModeTimeout = 30.0f;
     [SerializeField] private float imageDownloadInterval = 5.5f;
 
     // Slot Metadata & Image Cache
@@ -268,20 +267,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         // 3. 画像ダウンロードキューの処理（5.5秒間隔で1枚ずつ取得）
         ProcessImageQueue();
 
-        // 4. 手動送りモードの無操作タイムアウト判定
-        if (_isManualMode && Time.timeSinceLevelLoad - _lastInteractTime >= manualModeTimeout)
-        {
-            _isManualMode = false;
-            SetNavigationVisible(false);
-            _slideTimer = 0f;
-            if (!_isPlayerNear)
-            {
-                DisposeAllHighRes();
-            }
-            DisplayCurrentSlide();
-        }
-
-        // 5. 自動ローテーションタイマー
+        // 4. 自動ローテーションタイマー
         if (!_isManualMode && _activeSlots.Length > 1)
         {
             _slideTimer += Time.deltaTime;
