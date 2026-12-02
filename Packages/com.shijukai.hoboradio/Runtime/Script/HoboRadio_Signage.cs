@@ -105,6 +105,18 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private int maxHighResCache = 3;
     [SerializeField] private float imageDownloadInterval = 5.5f;
 
+    [Header("--- 距離・接近判定設定 ---")]
+    [Tooltip("有効時はプレイヤーが接近距離内に入ると自動で高画質版を読み込みます")]
+    [SerializeField] private bool enableApproachHighRes = true;
+    [Tooltip("接近時に高画質版を自動読み込みする距離（m）")]
+    [SerializeField] private float approachHighResDistance = 2.5f;
+    [Tooltip("離脱とみなす距離（m）。この距離より離れると手動モード解除・インタラクト復活・高画質解放を行います")]
+    [SerializeField] private float exitDistance = 4.0f;
+    [Tooltip("プレイヤー距離を計測する間隔（秒）")]
+    [SerializeField] private float distanceCheckInterval = 0.3f;
+    [Tooltip("距離計測の基準Transform（未設定時はTarget Imageの位置を使用）")]
+    [SerializeField] private Transform distanceOrigin;
+
     // Slot Metadata & Image Cache
     private int _slotCount = DefaultSlotCount;
     private bool[] _slotAvailable;
@@ -158,6 +170,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private bool _isPlayerNear = false;
     private bool _isManualMode = false;
     private float _lastInteractTime = 0f;
+    private float _nextDistanceCheckTime = 0f;
+    private float _manualExitDistance = 0f;
 
     private void Start()
     {
@@ -263,13 +277,16 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             OnRadioStateChanged(currentState);
         }
 
-        // 2. JSON取得キューの処理（音声・文字情報通信優先のため遅延＋レート制限遵守）
+        // 2. プレイヤー距離による接近・離脱判定（0.3秒間隔で間引き計測）
+        UpdatePlayerDistance();
+
+        // 3. JSON取得キューの処理（音声・文字情報通信優先のため遅延＋レート制限遵守）
         ProcessJsonQueue();
 
-        // 3. 画像ダウンロードキューの処理（5.5秒間隔で1枚ずつ取得）
+        // 4. 画像ダウンロードキューの処理（5.5秒間隔で1枚ずつ取得）
         ProcessImageQueue();
 
-        // 4. 自動ローテーションタイマー
+        // 5. 自動ローテーションタイマー
         if (!_isManualMode && _activeSlots.Length > 1)
         {
             _slideTimer += Time.deltaTime;
@@ -305,6 +322,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
+        UpdateManualExitDistance();
         SetManualModeUi(true);
         DisplayCurrentSlide();
     }
@@ -345,17 +363,112 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     public void OnPlayerApproachEnter()
     {
+        if (!enableApproachHighRes) return;
         _isPlayerNear = true;
         DisplayCurrentSlide();
     }
 
     public void OnPlayerApproachExit()
     {
+        ExitInteractionAndApproach();
+    }
+
+    private void ExitInteractionAndApproach()
+    {
+        bool changed = _isPlayerNear || _isManualMode;
         _isPlayerNear = false;
         _isManualMode = false;
+        _manualExitDistance = 0f;
         SetManualModeUi(false);
         DisposeAllHighRes();
-        DisplayCurrentSlide();
+        if (changed)
+        {
+            DisplayCurrentSlide();
+        }
+    }
+
+    private void UpdatePlayerDistance()
+    {
+        if (!enableApproachHighRes && !_isPlayerNear && !_isManualMode) return;
+
+        float now = Time.timeSinceLevelLoad;
+        if (now < _nextDistanceCheckTime) return;
+        _nextDistanceCheckTime = now + Mathf.Max(0.1f, distanceCheckInterval);
+
+        float distSqr = GetPlayerDistanceSqr();
+        if (distSqr < 0f) return;
+
+        float baseExit = GetEffectiveExitDistance();
+
+        // 離脱判定（接近中または手動操作モード中）
+        if (_isPlayerNear || _isManualMode)
+        {
+            float activeExit = _isManualMode ? Mathf.Max(baseExit, _manualExitDistance) : baseExit;
+            if (distSqr > activeExit * activeExit)
+            {
+                ExitInteractionAndApproach();
+                return;
+            }
+        }
+
+        // 接近による自動高画質読み込み判定
+        if (enableApproachHighRes)
+        {
+            float enterDist = Mathf.Max(0.1f, approachHighResDistance);
+            if (!_isPlayerNear && distSqr <= enterDist * enterDist)
+            {
+                _isPlayerNear = true;
+                DisplayCurrentSlide();
+            }
+        }
+        else if (_isPlayerNear)
+        {
+            _isPlayerNear = false;
+            if (!_isManualMode)
+            {
+                DisposeAllHighRes();
+            }
+            DisplayCurrentSlide();
+        }
+    }
+
+    private void UpdateManualExitDistance()
+    {
+        float baseExit = GetEffectiveExitDistance();
+        float distSqr = GetPlayerDistanceSqr();
+        if (distSqr >= 0f)
+        {
+            float currentDist = Mathf.Sqrt(distSqr);
+            _manualExitDistance = Mathf.Max(baseExit, currentDist + 1.0f);
+        }
+        else
+        {
+            _manualExitDistance = baseExit;
+        }
+    }
+
+    private float GetEffectiveExitDistance()
+    {
+        float exitDist = Mathf.Max(0.5f, exitDistance);
+        if (enableApproachHighRes)
+        {
+            float minExit = Mathf.Max(0.1f, approachHighResDistance) + 0.5f;
+            if (exitDist < minExit) exitDist = minExit;
+        }
+        return exitDist;
+    }
+
+    private float GetPlayerDistanceSqr()
+    {
+        VRCPlayerApi localPlayer = Networking.LocalPlayer;
+        if (!Utilities.IsValid(localPlayer)) return -1f;
+
+        Vector3 playerPos = localPlayer.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position;
+        Vector3 originPos = distanceOrigin != null
+            ? distanceOrigin.position
+            : (targetImage != null ? targetImage.transform.position : transform.position);
+
+        return (playerPos - originPos).sqrMagnitude;
     }
 
     private void SetManualModeUi(bool isManual)
@@ -611,6 +724,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _isJsonRequestPending = false;
             _pendingUntrustedProbe = false;
             _isManualMode = false;
+            _manualExitDistance = 0f;
             SetManualModeUi(false);
             DisposeAllHighRes();
         }
@@ -945,6 +1059,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             _currentSlideIndex = 0;
             _isManualMode = false;
+            _manualExitDistance = 0f;
             SetManualModeUi(false);
             DisplayCurrentSlide();
             return;
