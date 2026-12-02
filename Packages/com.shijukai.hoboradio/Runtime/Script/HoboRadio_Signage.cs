@@ -1574,6 +1574,9 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private void EnforceHighResCacheLimit()
     {
         int limit = Mathf.Max(1, maxHighResCache);
+        int currentSlot = (_activeSlots.Length > 0 && _currentSlideIndex >= 0 && _currentSlideIndex < _activeSlots.Length)
+            ? _activeSlots[_currentSlideIndex]
+            : -1;
 
         while (true)
         {
@@ -1586,7 +1589,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 if (_highResDownloads[i] != null)
                 {
                     count++;
-                    if (_highResLastUsedTime[i] < oldestTime)
+                    if (i != currentSlot && _highResLastUsedTime[i] < oldestTime)
                     {
                         oldestTime = _highResLastUsedTime[i];
                         oldestSlot = i;
