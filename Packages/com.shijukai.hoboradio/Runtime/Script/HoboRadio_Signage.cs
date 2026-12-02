@@ -1080,19 +1080,23 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                     }
                 }
 
-                // 2. 現在表示スロットの軽量版をダウンロード中、または未取得で取得待機中
-                bool isDownloadingCurrentSd = _lowResTextures[currentSlot] == null
-                    && _activeImageDownload != null
-                    && !_downloadingHighRes
-                    && _downloadingSlot == currentSlot;
-                bool isWaitingInitialSd = _lowResTextures[currentSlot] == null
-                    && !_lowResFailed[currentSlot]
-                    && now >= _lowResRefreshAt[currentSlot]
-                    && GetValidUrl(lowResUrls, currentSlot) != null;
-
-                if (isDownloadingCurrentSd || isWaitingInitialSd)
+                // 2. 現在表示スロットの軽量版をダウンロード中、または未取得で取得待機中（HD画像を表示済みの場合は裏処理扱い）
+                bool isDisplayingHighRes = (_isPlayerNear || _isManualMode) && _highResTextures[currentSlot] != null;
+                if (!isDisplayingHighRes)
                 {
-                    return LoadingTextSdImage;
+                    bool isDownloadingCurrentSd = _lowResTextures[currentSlot] == null
+                        && _activeImageDownload != null
+                        && !_downloadingHighRes
+                        && _downloadingSlot == currentSlot;
+                    bool isWaitingInitialSd = _lowResTextures[currentSlot] == null
+                        && !_lowResFailed[currentSlot]
+                        && now >= _lowResRefreshAt[currentSlot]
+                        && GetValidUrl(lowResUrls, currentSlot) != null;
+
+                    if (isDownloadingCurrentSd || isWaitingInitialSd)
+                    {
+                        return LoadingTextSdImage;
+                    }
                 }
             }
         }
