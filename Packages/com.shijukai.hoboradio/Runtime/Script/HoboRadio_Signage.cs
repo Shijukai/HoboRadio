@@ -102,7 +102,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private int[] offlineSlots = new int[] { 0, 1, 3 };
 
     [Header("--- メモリ・通信・操作パラメータ ---")]
-    [SerializeField] private int maxHighResCache = 3;
+    [SerializeField] private int maxHighResCache = 8;
     [SerializeField] private float imageDownloadInterval = 5.5f;
 
     [Header("--- 距離・接近判定設定 ---")]

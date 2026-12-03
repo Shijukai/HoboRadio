@@ -1429,7 +1429,7 @@ MonoBehaviour:
   ch3Slots: 06000000
   ch4Slots: 03000000
   offlineSlots: 000000000100000003000000
-  maxHighResCache: 3
+  maxHighResCache: 8
   imageDownloadInterval: 5.5
   enableApproachHighRes: 1
   approachHighResDistance: 1
