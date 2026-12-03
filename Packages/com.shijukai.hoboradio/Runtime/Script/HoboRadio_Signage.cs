@@ -102,7 +102,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private int[] offlineSlots = new int[] { 0, 1, 3 };
 
     [Header("--- メモリ・通信・操作パラメータ ---")]
+    [Tooltip("閲覧中にVRAMへ保持する高画質テクスチャの最大枚数")]
     [SerializeField] private int maxHighResCache = 8;
+    [Tooltip("離脱後に高画質テクスチャを解放するまでの猶予時間（秒）。0以下で即時解放します")]
+    [SerializeField] private float highResReleaseDelay = 5.0f;
     [SerializeField] private float imageDownloadInterval = 5.5f;
 
     [Header("--- 距離・接近判定設定 ---")]
@@ -172,6 +175,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private float _lastInteractTime = -10f;
     private float _nextDistanceCheckTime = 0f;
     private float _manualExitDistance = 0f;
+    private bool _isHighResReleasePending = false;
+    private float _highResReleaseAt = 0f;
 
     private void Start()
     {
@@ -280,6 +285,12 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         // 2. プレイヤー距離による接近・離脱判定（0.3秒間隔で間引き計測）
         UpdatePlayerDistance();
 
+        // 2.5. 離脱後の高画質キャッシュ遅延解放チェック
+        if (_isHighResReleasePending && !_isPlayerNear && !_isManualMode && Time.timeSinceLevelLoad >= _highResReleaseAt)
+        {
+            DisposeAllHighRes();
+        }
+
         // 3. JSON取得キューの処理（音声・文字情報通信優先のため遅延＋レート制限遵守）
         ProcessJsonQueue();
 
@@ -322,6 +333,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
+        CancelHighResRelease();
         UpdateManualExitDistance();
         SetManualModeUi(true);
         DisplayCurrentSlide();
@@ -334,6 +346,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
+        CancelHighResRelease();
         SetManualModeUi(true);
 
         int prevIdx = FindPrevDisplayableSlideIndex((_currentSlideIndex - 1 + _activeSlots.Length) % _activeSlots.Length);
@@ -351,6 +364,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
         _slideTimer = 0f;
+        CancelHighResRelease();
         SetManualModeUi(true);
 
         int nextIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % _activeSlots.Length);
@@ -368,7 +382,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isManualMode = false;
         _manualExitDistance = 0f;
         SetManualModeUi(false);
-        DisposeAllHighRes();
+        ScheduleHighResRelease();
         if (changed)
         {
             DisplayCurrentSlide();
@@ -406,6 +420,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if (!_isPlayerNear && distSqr <= enterDist * enterDist)
             {
                 _isPlayerNear = true;
+                CancelHighResRelease();
                 DisplayCurrentSlide();
             }
         }
@@ -414,7 +429,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _isPlayerNear = false;
             if (!_isManualMode)
             {
-                DisposeAllHighRes();
+                ScheduleHighResRelease();
             }
             DisplayCurrentSlide();
         }
@@ -1074,6 +1089,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _isManualMode = false;
             _manualExitDistance = 0f;
             SetManualModeUi(false);
+            if (!_isPlayerNear)
+            {
+                ScheduleHighResRelease();
+            }
             DisplayCurrentSlide();
             return;
         }
@@ -1137,6 +1156,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                     _isManualMode = false;
                     _manualExitDistance = 0f;
                     SetManualModeUi(false);
+                    if (!_isPlayerNear)
+                    {
+                        ScheduleHighResRelease();
+                    }
                 }
                 ApplyTextureToUI(defaultFallbackTexture);
                 UpdateLoadingIndicator();
@@ -1686,11 +1709,30 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     private void DisposeAllHighRes()
     {
+        CancelHighResRelease();
         if (_highResDownloads == null) return;
 
         for (int i = 0; i < _slotCount; i++)
         {
             DisposeHighResSlot(i);
         }
+    }
+
+    private void ScheduleHighResRelease()
+    {
+        if (highResReleaseDelay <= 0f)
+        {
+            DisposeAllHighRes();
+            return;
+        }
+
+        _isHighResReleasePending = true;
+        _highResReleaseAt = Time.timeSinceLevelLoad + highResReleaseDelay;
+    }
+
+    private void CancelHighResRelease()
+    {
+        _isHighResReleasePending = false;
+        _highResReleaseAt = 0f;
     }
 }
