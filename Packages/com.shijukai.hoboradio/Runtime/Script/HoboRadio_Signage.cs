@@ -1635,10 +1635,22 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             ? _activeSlots[_currentSlideIndex]
             : -1;
 
+        int prevSlot = -1;
+        int nextSlot = -1;
+        int activeCount = _activeSlots.Length;
+        if (activeCount > 1 && _currentSlideIndex >= 0 && _currentSlideIndex < activeCount)
+        {
+            int prevIdx = FindPrevDisplayableSlideIndex((_currentSlideIndex - 1 + activeCount) % activeCount);
+            int nextIdx = FindNextDisplayableSlideIndex((_currentSlideIndex + 1) % activeCount);
+            if (prevIdx >= 0) prevSlot = _activeSlots[prevIdx];
+            if (nextIdx >= 0) nextSlot = _activeSlots[nextIdx];
+        }
+
         while (true)
         {
             int count = 0;
-            int oldestSlot = -1;
+            int victimSlot = -1;
+            int bestPriority = int.MaxValue;
             float oldestTime = float.MaxValue;
 
             for (int i = 0; i < _slotCount; i++)
@@ -1646,18 +1658,48 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 if (_highResDownloads[i] != null)
                 {
                     count++;
-                    if (i != currentSlot && _highResLastUsedTime[i] < oldestTime)
+                    if (i == currentSlot) continue;
+
+                    int evictPriority;
+                    if (!IsSlotInActiveSlots(i))
                     {
+                        evictPriority = 0; // 最優先で破棄: 現在の表示リスト外
+                    }
+                    else if (i != prevSlot && i != nextSlot)
+                    {
+                        evictPriority = 1; // 次に破棄: リスト内かつ左右隣接以外
+                    }
+                    else
+                    {
+                        evictPriority = 2; // 最後に残す: 現在表示の左右スライド
+                    }
+
+                    if (evictPriority < bestPriority
+                        || (evictPriority == bestPriority && _highResLastUsedTime[i] < oldestTime))
+                    {
+                        bestPriority = evictPriority;
                         oldestTime = _highResLastUsedTime[i];
-                        oldestSlot = i;
+                        victimSlot = i;
                     }
                 }
             }
 
-            if (count <= limit || oldestSlot < 0) break;
+            if (count <= limit || victimSlot < 0) break;
 
-            DisposeHighResSlot(oldestSlot);
+            DisposeHighResSlot(victimSlot);
         }
+    }
+
+    private bool IsSlotInActiveSlots(int slot)
+    {
+        if (_activeSlots == null) return false;
+
+        for (int i = 0; i < _activeSlots.Length; i++)
+        {
+            if (_activeSlots[i] == slot) return true;
+        }
+
+        return false;
     }
 
     private void DisposeLowResSlot(int slot)
