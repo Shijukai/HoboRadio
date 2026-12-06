@@ -1430,9 +1430,10 @@ MonoBehaviour:
   ch4Slots: 03000000
   offlineSlots: 000000000100000003000000
   maxHighResCache: 8
+  highResReleaseDelay: 5
   imageDownloadInterval: 5.5
   enableApproachHighRes: 1
-  approachHighResDistance: 1
+  approachHighResDistance: 2
   exitDistance: 3
   distanceCheckInterval: 0.3
   distanceOrigin: {fileID: 0}

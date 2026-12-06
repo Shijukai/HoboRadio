@@ -16,7 +16,9 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private const int DefaultChannelCount = 4;
     private const int OfflineStateIndex = -1;
     private const float JsonInFlightTimeout = 60.0f;
+    private const int MaxJsonRetryCount = 3;
     private const string LoadingTextJson = "LOADING ...";
+    private const string LoadingTextJsonFailed = "LOAD FAILED";
     private const string LoadingTextSdImage = "LOADING SD IMAGE...";
     private const string LoadingTextHdImage = "LOADING HD IMAGE...";
 
@@ -155,6 +157,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private float _jsonInFlightStartTime = 0f;
     private float _jsonScheduledTime = 0f;
     private int _jsonRetryCount = 0;
+    private bool _isJsonLoadFailed = false;
     private int _lastServerHour = -1;
 
     // Allow Untrusted URLs Block State
@@ -325,6 +328,14 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if (Time.timeSinceLevelLoad - _lastInteractTime < imageDownloadInterval) return;
             _lastInteractTime = Time.timeSinceLevelLoad;
             RetryAfterUntrustedBlock();
+            return;
+        }
+
+        if (_isJsonLoadFailed && !_hasFetchedJson)
+        {
+            if (_isJsonInFlight || Time.timeSinceLevelLoad - _lastInteractTime < imageDownloadInterval) return;
+            _lastInteractTime = Time.timeSinceLevelLoad;
+            RetryJsonFetchManually();
             return;
         }
 
@@ -630,6 +641,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if (Time.timeSinceLevelLoad - _jsonInFlightStartTime >= JsonInFlightTimeout)
             {
                 _isJsonInFlight = false;
+                if (!_hasFetchedJson)
+                {
+                    _isJsonLoadFailed = true;
+                }
                 ScheduleNextPeriodicPolling();
                 UpdateLoadingIndicator();
             }
@@ -659,6 +674,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         _isJsonRequestPending = false;
         _isJsonInFlight = true;
+        _isJsonLoadFailed = false;
         _jsonInFlightStartTime = Time.timeSinceLevelLoad;
         _lastStringRequestTime = Time.timeSinceLevelLoad;
         UpdateLoadingIndicator();
@@ -671,6 +687,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         if (result == null || string.IsNullOrEmpty(result.Result))
         {
+            if (!_hasFetchedJson)
+            {
+                _isJsonLoadFailed = true;
+            }
             UpdateLoadingIndicator();
             ScheduleNextPeriodicPolling();
             return;
@@ -678,6 +698,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         _hasFetchedJson = true;
         _isUntrustedBlocked = false;
+        _isJsonLoadFailed = false;
         _pendingUntrustedProbe = false;
         _jsonRetryCount = 0;
         if (!useInspectorPreset)
@@ -713,9 +734,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
         if (!useInspectorPreset && hasValidJsonUrl)
         {
-            if (_jsonRetryCount < 3)
+            if (_jsonRetryCount < MaxJsonRetryCount)
             {
                 _jsonRetryCount++;
+                _isJsonLoadFailed = false;
                 ScheduleJsonFetch(Time.timeSinceLevelLoad + 10.0f, false);
             }
             else
@@ -724,6 +746,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 if (!_hasFetchedJson && errorCode == 0)
                 {
                     _pendingUntrustedProbe = true;
+                }
+                if (!_hasFetchedJson)
+                {
+                    _isJsonLoadFailed = true;
                 }
                 ScheduleNextPeriodicPolling();
             }
@@ -750,6 +776,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (blocked)
         {
             _isJsonRequestPending = false;
+            _isJsonLoadFailed = false;
             _pendingUntrustedProbe = false;
             _isManualMode = false;
             _manualExitDistance = 0f;
@@ -762,6 +789,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private void RetryAfterUntrustedBlock()
     {
         _isUntrustedBlocked = false;
+        _isJsonLoadFailed = false;
         _pendingUntrustedProbe = false;
 
         for (int i = 0; i < _slotCount; i++)
@@ -776,6 +804,14 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             ScheduleJsonFetch(Time.timeSinceLevelLoad, true);
         }
         DisplayCurrentSlide();
+    }
+
+    private void RetryJsonFetchManually()
+    {
+        _isJsonLoadFailed = false;
+        _pendingUntrustedProbe = false;
+        ScheduleJsonFetch(Time.timeSinceLevelLoad, true);
+        UpdateLoadingIndicator();
     }
 
     private string GetStateJsonKey(int stateIndex)
@@ -1262,12 +1298,20 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             }
         }
 
-        // 3. 初回JSONメタデータ取得中のみ表示（2回目以降の定期ポーリング・正時更新は裏で処理）
+        // 3. 初回JSONメタデータ取得中・リトライ中・失敗時のみ表示（2回目以降の定期ポーリング・正時更新は裏で処理）
         bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
-        if (!useInspectorPreset && hasValidJsonUrl)
+        if (!useInspectorPreset && hasValidJsonUrl && !_hasFetchedJson)
         {
-            if (!_hasFetchedJson && (_isJsonInFlight || _isJsonRequestPending))
+            if (_isJsonLoadFailed)
             {
+                return LoadingTextJsonFailed;
+            }
+            if (_isJsonInFlight || _isJsonRequestPending)
+            {
+                if (_jsonRetryCount > 0)
+                {
+                    return $"RETRY {_jsonRetryCount}/{MaxJsonRetryCount}";
+                }
                 return LoadingTextJson;
             }
         }
