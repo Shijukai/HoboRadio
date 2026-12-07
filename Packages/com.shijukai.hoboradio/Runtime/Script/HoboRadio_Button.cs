@@ -13,6 +13,7 @@ public enum RadioButtonType
     Rewind,
     Debug,
     SignageInteract,
+    SignageToggle,
 }
 
 [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
@@ -56,6 +57,9 @@ public class HoboRadio_Button : UdonSharpBehaviour
                 break;
             case RadioButtonType.SignageInteract:
                 targetUdon.SendCustomEvent("OnSignageInteract");
+                break;
+            case RadioButtonType.SignageToggle:
+                targetUdon.SendCustomEvent("OnSignageToggle");
                 break;
         }
     }
