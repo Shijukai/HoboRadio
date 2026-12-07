@@ -386,6 +386,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         DisplayCurrentSlide();
     }
 
+    public void ResetInteractionState()
+    {
+        ExitInteractionAndApproach();
+    }
+
     private void ExitInteractionAndApproach()
     {
         bool changed = _isPlayerNear || _isManualMode;
