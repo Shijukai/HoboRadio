@@ -31,6 +31,10 @@ VRCの制約上Loadingエラーが発生する可能性があるため非推奨�
 パブリック化する際にはウェブサイト上からワールド情報の編集画面を開き、
 VideoPlayerAllowedDomainsの欄に**「shijukairadio.com」「media.shijukairadio.com」**を追加登録してください。
 
+**Allow Untrusted URLsについて**
+- 情報表示端末やサイネージの番組情報・画像を表示するには、各プレイヤーのVRChat設定で **Allow Untrusted URLs** がオンになっている必要があります。
+オフの場合はサイネージに設定をオンにする案内画像が表示されます。設定をオンに切り替えたあと、サイネージをインタラクトすると自動で再読み込みされます。
+
 ---
 
 # 各種設定の変更方法
