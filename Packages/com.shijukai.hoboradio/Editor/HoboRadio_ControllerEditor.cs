@@ -168,6 +168,7 @@ public class HoboRadio_SignageEditor : Editor
         EditorGUILayout.Space(10);
 
         SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty signageProp = serializedObject.FindProperty("signage");
         SerializedProperty enableApproachProp = serializedObject.FindProperty("enableApproachHighRes");
         SerializedProperty approachDistProp = serializedObject.FindProperty("approachHighResDistance");
         SerializedProperty exitDistProp = serializedObject.FindProperty("exitDistance");
@@ -273,9 +274,12 @@ public class RadioInfoFetcherEditor : Editor
         EditorGUILayout.LabelField("基本設定 (Basic Settings)", EditorStyles.boldLabel);
         EditorGUILayout.Space(2);
 
+        bool radioControllerChanged = false;
         if (radioControllerProp != null)
         {
+            EditorGUI.BeginChangeCheck();
             EditorGUILayout.PropertyField(radioControllerProp, new GUIContent("連動するラジオ本体", radioControllerProp.tooltip));
+            radioControllerChanged = EditorGUI.EndChangeCheck();
         }
 
         if (showClockProp != null)
@@ -336,6 +340,20 @@ public class RadioInfoFetcherEditor : Editor
         }
 
         serializedObject.ApplyModifiedProperties();
+        if (radioControllerChanged && radioControllerProp != null && signageProp != null)
+        {
+            HoboRadio_Signage linkedSignage = signageProp.objectReferenceValue as HoboRadio_Signage;
+            if (linkedSignage != null)
+            {
+                SerializedObject signageSO = new SerializedObject(linkedSignage);
+                SerializedProperty signageRadioProp = signageSO.FindProperty("radioController");
+                if (signageRadioProp != null)
+                {
+                    signageRadioProp.objectReferenceValue = radioControllerProp.objectReferenceValue;
+                    signageSO.ApplyModifiedProperties();
+                }
+            }
+        }
     }
 }
 
