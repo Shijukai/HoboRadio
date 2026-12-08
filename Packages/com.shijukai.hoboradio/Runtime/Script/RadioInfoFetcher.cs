@@ -29,7 +29,7 @@ public class RadioInfoFetcher : UdonSharpBehaviour
     [SerializeField] private HoboRadio_Signage signage;
     [Tooltip("ホログラム展開・表示切替の対象オブジェクト（例: HoboRadio_Signage/Object/Signage）")]
     [SerializeField] private Transform signageVisualRoot;
-    [Tooltip("任意のフェード用 CanvasGroup（未設定時は signageVisualRoot から自動取得を試みます）")]
+    [Tooltip("任意のフェード用 CanvasGroup（未設定時は signageVisualRoot 配下から自動取得を試みます。Canvas 側へのアタッチを推奨）")]
     [SerializeField] private CanvasGroup signageCanvasGroup;
     [Tooltip("情報端末側のサイネージ開閉インタラクト用オブジェクト（自動接近表示 ON 時は自動で非表示にします）")]
     [SerializeField] private GameObject signageToggleInteractTarget;
@@ -262,7 +262,7 @@ public class RadioInfoFetcher : UdonSharpBehaviour
 
         if (signageCanvasGroup == null)
         {
-            signageCanvasGroup = signageVisualRoot.GetComponent<CanvasGroup>();
+            signageCanvasGroup = signageVisualRoot.GetComponentInChildren<CanvasGroup>(true);
         }
 
         _isSignageOpen = false;
