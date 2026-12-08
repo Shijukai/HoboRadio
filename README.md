@@ -7,7 +7,11 @@ https://shijukai.github.io/HoboRadio/
 
 # プロジェクトに導入後の設置方法
 Hierarchyを右クリックしてHoboRadioから導入したいバージョンを選択してください。  
-Radio_Informationは紐づけたいHierarchy上のラジオを右クリックして選択すると導入することができます。
+- **Radio_Information（情報表示端末・サイネージ内蔵）**
+  紐づけたいHierarchy上のラジオ本体を右クリックして `HoboRadio > Radio_Information` を選択すると、ラジオと自動連動した状態で導入できます。
+- **Radio_Signage（サイネージ単体）**
+  - ラジオと連動させたい場合：紐づけたいラジオ本体を右クリックして `HoboRadio > Radio_Signage` を選択してください。
+  - 単独で番組表などを常時表示したい場合：何も選択していない状態（またはラジオ以外のオブジェクト）を右クリックして `HoboRadio > Radio_Signage` を選択してください。
 
 ### 注意事項
 **TMPについて**  

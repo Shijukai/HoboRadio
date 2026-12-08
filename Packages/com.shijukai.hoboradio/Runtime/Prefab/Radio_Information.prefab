@@ -468,8 +468,8 @@ MonoBehaviour:
   signageCanvasGroup: {fileID: 0}
   signageToggleInteractTarget: {fileID: 3273561079700179643}
   autoShowSignageOnApproach: 0
-  signageAutoShowDistance: 2.5
-  signageExitDistance: 4
+  signageAutoShowDistance: 1
+  signageExitDistance: 2
   signageDistanceCheckInterval: 0.3
   signageDistanceOrigin: {fileID: 0}
   signageOpenDuration: 0.3
