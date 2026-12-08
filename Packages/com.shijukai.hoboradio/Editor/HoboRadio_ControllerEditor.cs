@@ -168,7 +168,6 @@ public class HoboRadio_SignageEditor : Editor
         EditorGUILayout.Space(10);
 
         SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
-        SerializedProperty signageProp = serializedObject.FindProperty("signage");
         SerializedProperty enableApproachProp = serializedObject.FindProperty("enableApproachHighRes");
         SerializedProperty approachDistProp = serializedObject.FindProperty("approachHighResDistance");
         SerializedProperty exitDistProp = serializedObject.FindProperty("exitDistance");
@@ -264,6 +263,7 @@ public class RadioInfoFetcherEditor : Editor
         EditorGUILayout.Space(10);
 
         SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty signageProp = serializedObject.FindProperty("signage");
         SerializedProperty showClockProp = serializedObject.FindProperty("showClockWhenOff");
         SerializedProperty autoShowProp = serializedObject.FindProperty("autoShowSignageOnApproach");
         SerializedProperty autoShowDistProp = serializedObject.FindProperty("signageAutoShowDistance");
