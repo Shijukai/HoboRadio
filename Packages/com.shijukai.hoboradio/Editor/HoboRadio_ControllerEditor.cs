@@ -149,6 +149,101 @@ public class HoboTapeEditor : Editor
     }
 }
 
+[CustomEditor(typeof(HoboRadio_Signage))]
+public class HoboRadio_SignageEditor : Editor
+{
+    private Texture2D logoTexture;
+
+    private void OnEnable()
+    {
+        logoTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/com.shijukai.hoboradio/Runtime/Material/UI/HoboRadio_Logo.png");
+    }
+
+    public override void OnInspectorGUI()
+    {
+        serializedObject.Update();
+
+        HoboRadio_ControllerEditor.DrawLogo(logoTexture, "Hobo Radio Signage");
+
+        EditorGUILayout.Space(10);
+
+        SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty enableApproachProp = serializedObject.FindProperty("enableApproachHighRes");
+        SerializedProperty approachDistProp = serializedObject.FindProperty("approachHighResDistance");
+        SerializedProperty exitDistProp = serializedObject.FindProperty("exitDistance");
+        SerializedProperty maxCacheProp = serializedObject.FindProperty("maxHighResCache");
+
+        // 基本設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("基本設定 (Basic Settings)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        if (radioControllerProp != null)
+        {
+            EditorGUILayout.PropertyField(radioControllerProp, new GUIContent("連動するラジオ本体", radioControllerProp.tooltip));
+            if (radioControllerProp.objectReferenceValue == null)
+            {
+                EditorGUILayout.HelpBox("ラジオ本体が未設定のため、常時オフライン表示（番組表一覧など）として動作します。", MessageType.Info);
+            }
+        }
+        EditorGUILayout.EndVertical();
+
+        EditorGUILayout.Space(6);
+
+        // 表示・距離設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("表示・距離設定 (Display & Distance)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        bool showApproachDist = false;
+        if (enableApproachProp != null)
+        {
+            EditorGUILayout.PropertyField(enableApproachProp, new GUIContent("接近時に自動で高画質化", enableApproachProp.tooltip));
+            showApproachDist = enableApproachProp.boolValue;
+        }
+
+        if (showApproachDist && approachDistProp != null)
+        {
+            EditorGUI.indentLevel++;
+            EditorGUILayout.PropertyField(approachDistProp, new GUIContent("高画質化する接近距離 (m)", approachDistProp.tooltip));
+            EditorGUI.indentLevel--;
+        }
+
+        if (exitDistProp != null)
+        {
+            EditorGUILayout.PropertyField(exitDistProp, new GUIContent("離脱距離 (m)", exitDistProp.tooltip));
+        }
+
+        if (maxCacheProp != null)
+        {
+            EditorGUILayout.PropertyField(maxCacheProp, new GUIContent("高画質キャッシュ上限枚数", maxCacheProp.tooltip));
+        }
+        EditorGUILayout.EndVertical();
+
+        // 開発者モード時のみ内部設定を表示
+        if (HoboRadio_ControllerEditor.isDebugMode)
+        {
+            EditorGUILayout.Space(10);
+            EditorGUILayout.HelpBox("開発者モードが有効です。", MessageType.Info);
+            if (!showApproachDist && approachDistProp != null)
+            {
+                EditorGUILayout.PropertyField(approachDistProp);
+            }
+            DrawPropertiesExcluding(
+                serializedObject,
+                "m_Script",
+                "radioController",
+                "enableApproachHighRes",
+                "approachHighResDistance",
+                "exitDistance",
+                "maxHighResCache"
+            );
+        }
+
+        serializedObject.ApplyModifiedProperties();
+    }
+}
+
 [InitializeOnLoad]
 public static class HoboRadio_HierarchyMonitor
 {
