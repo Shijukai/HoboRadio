@@ -244,6 +244,101 @@ public class HoboRadio_SignageEditor : Editor
     }
 }
 
+[CustomEditor(typeof(RadioInfoFetcher))]
+public class RadioInfoFetcherEditor : Editor
+{
+    private Texture2D logoTexture;
+
+    private void OnEnable()
+    {
+        logoTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/com.shijukai.hoboradio/Runtime/Material/UI/HoboRadio_Logo.png");
+    }
+
+    public override void OnInspectorGUI()
+    {
+        serializedObject.Update();
+
+        HoboRadio_ControllerEditor.DrawLogo(logoTexture, "Radio Info Fetcher");
+
+        EditorGUILayout.Space(10);
+
+        SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty showClockProp = serializedObject.FindProperty("showClockWhenOff");
+        SerializedProperty autoShowProp = serializedObject.FindProperty("autoShowSignageOnApproach");
+        SerializedProperty autoShowDistProp = serializedObject.FindProperty("signageAutoShowDistance");
+        SerializedProperty exitDistProp = serializedObject.FindProperty("signageExitDistance");
+
+        // 基本設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("基本設定 (Basic Settings)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        if (radioControllerProp != null)
+        {
+            EditorGUILayout.PropertyField(radioControllerProp, new GUIContent("連動するラジオ本体", radioControllerProp.tooltip));
+        }
+
+        if (showClockProp != null)
+        {
+            EditorGUILayout.PropertyField(showClockProp, new GUIContent("電源OFF時に時計を表示", showClockProp.tooltip));
+        }
+        EditorGUILayout.EndVertical();
+
+        EditorGUILayout.Space(6);
+
+        // サイネージ表示設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("サイネージ表示設定 (Signage Settings)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        bool showAutoDist = false;
+        if (autoShowProp != null)
+        {
+            EditorGUILayout.PropertyField(autoShowProp, new GUIContent("接近時にサイネージを自動表示", autoShowProp.tooltip));
+            showAutoDist = autoShowProp.boolValue;
+        }
+
+        if (showAutoDist)
+        {
+            if (autoShowDistProp != null)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(autoShowDistProp, new GUIContent("自動表示する接近距離 (m)", autoShowDistProp.tooltip));
+                EditorGUI.indentLevel--;
+            }
+            EditorGUILayout.HelpBox("接近自動表示が有効なため、情報端末側のサイネージ開閉インタラクト判定は実行時に自動で無効化されます。", MessageType.Info);
+        }
+
+        if (exitDistProp != null)
+        {
+            EditorGUILayout.PropertyField(exitDistProp, new GUIContent("サイネージを閉じる離脱距離 (m)", exitDistProp.tooltip));
+        }
+        EditorGUILayout.EndVertical();
+
+        // 開発者モード時のみ内部設定を表示
+        if (HoboRadio_ControllerEditor.isDebugMode)
+        {
+            EditorGUILayout.Space(10);
+            EditorGUILayout.HelpBox("開発者モードが有効です。", MessageType.Info);
+            if (!showAutoDist && autoShowDistProp != null)
+            {
+                EditorGUILayout.PropertyField(autoShowDistProp);
+            }
+            DrawPropertiesExcluding(
+                serializedObject,
+                "m_Script",
+                "radioController",
+                "showClockWhenOff",
+                "autoShowSignageOnApproach",
+                "signageAutoShowDistance",
+                "signageExitDistance"
+            );
+        }
+
+        serializedObject.ApplyModifiedProperties();
+    }
+}
+
 [InitializeOnLoad]
 public static class HoboRadio_HierarchyMonitor
 {
