@@ -1376,8 +1376,8 @@ MonoBehaviour:
   _udonSharpBackingUdonBehaviour: {fileID: 1071482992310647538}
   radioController: {fileID: 0}
   targetImage: {fileID: 6159113020488787889}
-  defaultFallbackTexture: {fileID: 2800000, guid: d5c59ef53d3185244916e3ff1133ed22, type: 3}
-  untrustedUrlTexture: {fileID: 2800000, guid: a842b66ed63d402439867c93a926df12, type: 3}
+  defaultFallbackTexture: {fileID: 2800000, guid: 0a08b0e53a2a426468dfa79248258bbd, type: 3}
+  untrustedUrlTexture: {fileID: 2800000, guid: 894a38450a5c8b444aadce9d189ec892, type: 3}
   fixedDisplayWidth: 0
   baseFrameAspect: 0.75
   loadingRoot: {fileID: 7708427753455422525}
