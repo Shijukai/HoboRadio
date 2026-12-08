@@ -177,12 +177,27 @@ public static class Menu_Shijukai_Hoboradio
             return true;
         }
 
-        HoboRadio_Controller childController = selectedObj.GetComponentInChildren<HoboRadio_Controller>(true);
-        if (childController != null)
+        Transform rootTrans = selectedObj.transform.Find("Radio_Root");
+        if (rootTrans != null)
         {
-            targetController = childController;
-            radioContainer = selectedObj;
-            return true;
+            HoboRadio_Controller rootController = rootTrans.GetComponent<HoboRadio_Controller>();
+            if (rootController != null)
+            {
+                targetController = rootController;
+                radioContainer = selectedObj;
+                return true;
+            }
+        }
+
+        foreach (Transform child in selectedObj.transform)
+        {
+            HoboRadio_Controller childController = child.GetComponent<HoboRadio_Controller>();
+            if (childController != null)
+            {
+                targetController = childController;
+                radioContainer = selectedObj;
+                return true;
+            }
         }
 
         return false;
