@@ -9,6 +9,7 @@
         "com.shijukai.hoboradio",
         "UdonSharp.Runtime",
         "UdonSharp.Editor"
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"
