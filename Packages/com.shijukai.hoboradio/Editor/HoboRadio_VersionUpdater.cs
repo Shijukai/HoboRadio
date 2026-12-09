@@ -91,7 +91,7 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor, IProcessSceneWithRep
         EditorApplication.delayCall += () =>
         {
             _isSyncScheduled = false;
-            if (Application.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)
+            if (EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)
             {
                 return;
             }
