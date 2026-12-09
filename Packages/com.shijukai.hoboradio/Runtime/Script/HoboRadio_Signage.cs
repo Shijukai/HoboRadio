@@ -697,12 +697,21 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         if (result == null || string.IsNullOrEmpty(result.Result))
         {
-            if (!_hasFetchedJson)
-            {
-                _isJsonLoadFailed = true;
-            }
+            Debug.LogWarning("[HoboRadio_Signage] JSON Load Error: empty response.");
+            HandleJsonFetchFailure(false);
+            return;
+        }
+
+        if (useInspectorPreset)
+        {
             UpdateLoadingIndicator();
-            ScheduleNextPeriodicPolling();
+            return;
+        }
+
+        if (!TryApplyJsonForState(result.Result, _lastRadioStateIndex, true))
+        {
+            Debug.LogWarning("[HoboRadio_Signage] JSON Parse Error: invalid JSON response.");
+            HandleJsonFetchFailure(false);
             return;
         }
 
@@ -711,17 +720,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isJsonLoadFailed = false;
         _pendingUntrustedProbe = false;
         _jsonRetryCount = 0;
-        if (!useInspectorPreset)
-        {
-            if (TryApplyJsonForState(result.Result, _lastRadioStateIndex, true))
-            {
-                _cachedJsonString = result.Result;
-            }
-        }
-        else
-        {
-            _cachedJsonString = result.Result;
-        }
+        _cachedJsonString = result.Result;
 
         UpdateLoadingIndicator();
         ScheduleNextPeriodicPolling();
@@ -741,6 +740,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             return;
         }
 
+        HandleJsonFetchFailure(errorCode == 0);
+    }
+
+    private void HandleJsonFetchFailure(bool allowUntrustedProbe)
+    {
         bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
         if (!useInspectorPreset && hasValidJsonUrl)
         {
@@ -753,7 +757,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             else
             {
                 // 公式ドキュメントにOnStringLoadErrorの文言仕様がないため、未取得かつHTTPコード0連続失敗時のみ画像1枚でAccessDeniedを検証
-                if (!_hasFetchedJson && errorCode == 0)
+                if (!_hasFetchedJson && allowUntrustedProbe)
                 {
                     _pendingUntrustedProbe = true;
                 }
