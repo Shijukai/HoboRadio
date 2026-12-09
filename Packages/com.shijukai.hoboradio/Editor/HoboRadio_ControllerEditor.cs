@@ -263,7 +263,6 @@ public class RadioInfoFetcherEditor : Editor
         EditorGUILayout.Space(10);
 
         SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
-        SerializedProperty signageProp = serializedObject.FindProperty("signage");
         SerializedProperty showClockProp = serializedObject.FindProperty("showClockWhenOff");
         SerializedProperty autoShowProp = serializedObject.FindProperty("autoShowSignageOnApproach");
         SerializedProperty autoShowDistProp = serializedObject.FindProperty("signageAutoShowDistance");
@@ -339,18 +338,77 @@ public class RadioInfoFetcherEditor : Editor
             );
         }
 
-        serializedObject.ApplyModifiedProperties();
-        if (radioControllerChanged && radioControllerProp != null && signageProp != null)
+        HoboRadio_Controller[] previousRadios = null;
+        if (radioControllerChanged && radioControllerProp != null)
         {
-            HoboRadio_Signage linkedSignage = signageProp.objectReferenceValue as HoboRadio_Signage;
-            if (linkedSignage != null)
+            previousRadios = new HoboRadio_Controller[targets.Length];
+            for (int i = 0; i < targets.Length; i++)
             {
-                SerializedObject signageSO = new SerializedObject(linkedSignage);
-                SerializedProperty signageRadioProp = signageSO.FindProperty("radioController");
-                if (signageRadioProp != null)
+                RadioInfoFetcher fetcher = targets[i] as RadioInfoFetcher;
+                if (fetcher == null) continue;
+                SerializedObject fetcherSO = new SerializedObject(fetcher);
+                SerializedProperty prevProp = fetcherSO.FindProperty("radioController");
+                if (prevProp != null)
                 {
-                    signageRadioProp.objectReferenceValue = radioControllerProp.objectReferenceValue;
-                    signageSO.ApplyModifiedProperties();
+                    previousRadios[i] = prevProp.objectReferenceValue as HoboRadio_Controller;
+                }
+            }
+        }
+
+        serializedObject.ApplyModifiedProperties();
+
+        if (radioControllerChanged && radioControllerProp != null && previousRadios != null)
+        {
+            HoboRadio_Controller nextRadio = radioControllerProp.objectReferenceValue as HoboRadio_Controller;
+
+            for (int i = 0; i < targets.Length; i++)
+            {
+                RadioInfoFetcher fetcher = targets[i] as RadioInfoFetcher;
+                if (fetcher == null) continue;
+
+                SerializedObject fetcherSO = new SerializedObject(fetcher);
+                SerializedProperty targetSignageProp = fetcherSO.FindProperty("signage");
+                if (targetSignageProp != null)
+                {
+                    HoboRadio_Signage linkedSignage = targetSignageProp.objectReferenceValue as HoboRadio_Signage;
+                    if (linkedSignage != null)
+                    {
+                        SerializedObject signageSO = new SerializedObject(linkedSignage);
+                        SerializedProperty signageRadioProp = signageSO.FindProperty("radioController");
+                        if (signageRadioProp != null)
+                        {
+                            signageRadioProp.objectReferenceValue = nextRadio;
+                            signageSO.ApplyModifiedProperties();
+                        }
+                    }
+                }
+
+                HoboRadio_Controller prevRadio = previousRadios[i];
+                if (prevRadio == nextRadio) continue;
+
+                Component fetcherUdon = fetcher.gameObject.GetComponent("UdonBehaviour");
+                if (fetcherUdon == null) continue;
+
+                if (prevRadio != null)
+                {
+                    SerializedObject prevRadioSO = new SerializedObject(prevRadio);
+                    SerializedProperty prevFetcherProp = prevRadioSO.FindProperty("infoFetcher");
+                    if (prevFetcherProp != null && prevFetcherProp.objectReferenceValue == fetcherUdon)
+                    {
+                        prevFetcherProp.objectReferenceValue = null;
+                        prevRadioSO.ApplyModifiedProperties();
+                    }
+                }
+
+                if (nextRadio != null)
+                {
+                    SerializedObject nextRadioSO = new SerializedObject(nextRadio);
+                    SerializedProperty nextFetcherProp = nextRadioSO.FindProperty("infoFetcher");
+                    if (nextFetcherProp != null && nextFetcherProp.objectReferenceValue != fetcherUdon)
+                    {
+                        nextFetcherProp.objectReferenceValue = fetcherUdon;
+                        nextRadioSO.ApplyModifiedProperties();
+                    }
                 }
             }
         }
