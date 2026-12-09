@@ -285,30 +285,30 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
         string rawVersion = null;
 
         PackageInfo info = PackageInfo.FindForAssetPath(PackageJsonPath);
-        if (info != null && !string.IsNullOrEmpty(info.version))
-        {
-            rawVersion = info.version.Trim();
-        }
+        string fullPath = (info != null && !string.IsNullOrEmpty(info.resolvedPath))
+            ? Path.Combine(info.resolvedPath, "package.json")
+            : Path.GetFullPath(PackageJsonPath);
 
-        if (string.IsNullOrEmpty(rawVersion))
+        if (File.Exists(fullPath))
         {
-            string fullPath = Path.GetFullPath(PackageJsonPath);
-            if (File.Exists(fullPath))
+            try
             {
-                try
+                string json = File.ReadAllText(fullPath);
+                PackageManifest manifest = JsonUtility.FromJson<PackageManifest>(json);
+                if (manifest != null && !string.IsNullOrEmpty(manifest.version))
                 {
-                    string json = File.ReadAllText(fullPath);
-                    PackageManifest manifest = JsonUtility.FromJson<PackageManifest>(json);
-                    if (manifest != null && !string.IsNullOrEmpty(manifest.version))
-                    {
-                        rawVersion = manifest.version.Trim();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[HoboRadio] package.json の読み込みに失敗しました: {ex.Message}");
+                    rawVersion = manifest.version.Trim();
                 }
             }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[HoboRadio] package.json の読み込みに失敗しました: {ex.Message}");
+            }
+        }
+
+        if (string.IsNullOrEmpty(rawVersion) && info != null && !string.IsNullOrEmpty(info.version))
+        {
+            rawVersion = info.version.Trim();
         }
 
         if (string.IsNullOrEmpty(rawVersion)) return "";
