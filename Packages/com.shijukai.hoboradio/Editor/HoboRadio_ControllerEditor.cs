@@ -7,7 +7,7 @@ using System.Collections.Generic;
 public class HoboRadio_ControllerEditor : Editor
 {
     // 開発時にすべてのエディターで内部設定を表示したい場合は true に書き換えます
-    public static bool isDebugMode = true;
+    public static bool isDebugMode = false;
 
     private Texture2D logoTexture;
 
