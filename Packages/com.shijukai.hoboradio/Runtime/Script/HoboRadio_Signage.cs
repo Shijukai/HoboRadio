@@ -130,6 +130,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private Texture2D[] _lowResTextures;
     private IVRCImageDownload[] _lowResDownloads;
     private bool[] _lowResFailed;
+    private bool[] _lowResTransientFailed;
     private bool[] _lowResNeedsRefresh;
     private float[] _lowResRefreshAt;
 
@@ -137,6 +138,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private IVRCImageDownload[] _highResDownloads;
     private float[] _highResLastUsedTime;
     private bool[] _highResFailed;
+    private bool[] _highResTransientFailed;
     private float[] _highResRefreshAt;
 
     private VRCImageDownloader _imageDownloader;
@@ -215,6 +217,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _lowResTextures = new Texture2D[_slotCount];
         _lowResDownloads = new IVRCImageDownload[_slotCount];
         _lowResFailed = new bool[_slotCount];
+        _lowResTransientFailed = new bool[_slotCount];
         _lowResNeedsRefresh = new bool[_slotCount];
         _lowResRefreshAt = new float[_slotCount];
 
@@ -222,6 +225,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _highResDownloads = new IVRCImageDownload[_slotCount];
         _highResLastUsedTime = new float[_slotCount];
         _highResFailed = new bool[_slotCount];
+        _highResTransientFailed = new bool[_slotCount];
         _highResRefreshAt = new float[_slotCount];
 
         for (int i = 0; i < _slotCount; i++)
@@ -557,7 +561,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         // 取得済みJSONがあればローカルから該当系統を即座に適用
         if (!string.IsNullOrEmpty(_cachedJsonString))
         {
-            TryApplyJsonForState(_cachedJsonString, stateIndex);
+            TryApplyJsonForState(_cachedJsonString, stateIndex, false);
             return;
         }
 
@@ -609,6 +613,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _lowResNeedsRefresh[i] = _lowResTextures[i] != null;
             _lowResRefreshAt[i] = 0f;
             _lowResFailed[i] = false;
+            _lowResTransientFailed[i] = false;
         }
         DisposeAllHighRes();
         DisplayCurrentSlide();
@@ -708,7 +713,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _jsonRetryCount = 0;
         if (!useInspectorPreset)
         {
-            if (TryApplyJsonForState(result.Result, _lastRadioStateIndex))
+            if (TryApplyJsonForState(result.Result, _lastRadioStateIndex, true))
             {
                 _cachedJsonString = result.Result;
             }
@@ -800,7 +805,9 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         for (int i = 0; i < _slotCount; i++)
         {
             _lowResFailed[i] = false;
+            _lowResTransientFailed[i] = false;
             _highResFailed[i] = false;
+            _highResTransientFailed[i] = false;
         }
 
         bool hasValidJsonUrl = signageJsonUrl != null && !string.IsNullOrEmpty(signageJsonUrl.Get());
@@ -825,7 +832,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         return $"ch{stateIndex + 1}";
     }
 
-    private bool TryApplyJsonForState(string jsonStr, int stateIndex)
+    private bool TryApplyJsonForState(string jsonStr, int stateIndex, bool clearTransientFailures)
     {
         if (!VRCJson.TryDeserializeFromJson(jsonStr, out DataToken rootToken)) return false;
         if (rootToken.TokenType != TokenType.DataDictionary) return false;
@@ -887,7 +894,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         string stateKey = GetStateJsonKey(stateIndex);
         if (!rootDict.TryGetValue(stateKey, TokenType.DataList, out DataToken slidesToken))
         {
-            ApplyParsedSlotMetadata(parsedAvailable, parsedRevision, parsedCacheSeconds);
+            ApplyParsedSlotMetadata(parsedAvailable, parsedRevision, parsedCacheSeconds, clearTransientFailures);
             SetSlideDeck(new int[0], new float[0]);
             return true;
         }
@@ -934,7 +941,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         }
 
         // 3. 全スロットのメタデータ差分・キャッシュ待機・破棄を反映してからデッキを適用
-        ApplyParsedSlotMetadata(parsedAvailable, parsedRevision, parsedCacheSeconds);
+        ApplyParsedSlotMetadata(parsedAvailable, parsedRevision, parsedCacheSeconds, clearTransientFailures);
 
         int[] finalSlots = new int[validCount];
         float[] finalIntervals = new float[validCount];
@@ -948,7 +955,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         return true;
     }
 
-    private void ApplyParsedSlotMetadata(bool[] parsedAvailable, string[] parsedRevision, float[] parsedCacheSeconds)
+    private void ApplyParsedSlotMetadata(bool[] parsedAvailable, string[] parsedRevision, float[] parsedCacheSeconds, bool clearTransientFailures)
     {
         float now = Time.timeSinceLevelLoad;
 
@@ -968,6 +975,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 _lowResNeedsRefresh[i] = false;
                 _lowResRefreshAt[i] = 0f;
                 _lowResFailed[i] = false;
+                _lowResTransientFailed[i] = false;
+                _highResTransientFailed[i] = false;
                 _highResRefreshAt[i] = 0f;
                 DisposeHighResSlot(i);
                 DisposeLowResSlot(i);
@@ -983,7 +992,9 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 // revision変化時は高画質キャッシュを破棄し、失敗フラグをリセットしてcacheSeconds後に再取得
                 DisposeHighResSlot(i);
                 _lowResFailed[i] = false;
+                _lowResTransientFailed[i] = false;
                 _highResFailed[i] = false;
+                _highResTransientFailed[i] = false;
                 _highResRefreshAt[i] = now + cacheSec;
 
                 if (_lowResTextures[i] != null)
@@ -1002,10 +1013,30 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 // 非配信から配信開始へ遷移した場合、失敗フラグをリセット（直前失敗時のみcacheSeconds待機）
                 bool wasFailed = _lowResFailed[i];
                 _lowResFailed[i] = false;
+                _lowResTransientFailed[i] = false;
                 _highResFailed[i] = false;
+                _highResTransientFailed[i] = false;
                 _lowResNeedsRefresh[i] = _lowResTextures[i] != null;
                 _lowResRefreshAt[i] = wasFailed ? (now + cacheSec) : 0f;
                 _highResRefreshAt[i] = wasFailed ? (now + cacheSec) : 0f;
+            }
+            else if (clearTransientFailures)
+            {
+                // 定期取得時に一時的な通信エラーだった枠のみ再試行可能に戻す
+                if (_lowResFailed[i] && _lowResTransientFailed[i])
+                {
+                    _lowResFailed[i] = false;
+                    _lowResTransientFailed[i] = false;
+                    if (_lowResTextures[i] != null)
+                    {
+                        _lowResNeedsRefresh[i] = true;
+                    }
+                }
+                if (_highResFailed[i] && _highResTransientFailed[i])
+                {
+                    _highResFailed[i] = false;
+                    _highResTransientFailed[i] = false;
+                }
             }
 
             if (!string.IsNullOrEmpty(nextRev))
@@ -1592,6 +1623,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             _highResDownloads[slot] = result;
             _highResTextures[slot] = result.Result;
             _highResLastUsedTime[slot] = Time.timeSinceLevelLoad;
+            _highResFailed[slot] = false;
+            _highResTransientFailed[slot] = false;
             EnforceHighResCacheLimit();
         }
         else
@@ -1606,6 +1639,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             }
             _lowResDownloads[slot] = result;
             _lowResTextures[slot] = result.Result;
+            _lowResFailed[slot] = false;
+            _lowResTransientFailed[slot] = false;
 
             if (isStaleRevision)
             {
@@ -1635,9 +1670,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         _isUntrustedProbeDownload = false;
 
         bool isAccessDenied = false;
+        bool isTransientError = true;
         if (result != null)
         {
             isAccessDenied = result.Error == VRCImageDownloadError.AccessDenied;
+            isTransientError = IsTransientImageError(result);
             Debug.LogWarning($"[HoboRadio_Signage] Image Load Error (Slot {slot}, HighRes={isHighRes}, Probe={wasProbe}): {result.Error} ({result.ErrorMessage})");
             result.Dispose();
         }
@@ -1659,10 +1696,12 @@ public class HoboRadio_Signage : UdonSharpBehaviour
             if (isHighRes)
             {
                 _highResFailed[slot] = true;
+                _highResTransientFailed[slot] = isTransientError;
             }
             else
             {
                 _lowResFailed[slot] = true;
+                _lowResTransientFailed[slot] = isTransientError;
             }
         }
 
@@ -1688,6 +1727,21 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         {
             UpdateLoadingIndicator();
         }
+    }
+
+    private bool IsTransientImageError(IVRCImageDownload result)
+    {
+        if (result == null) return true;
+
+        VRCImageDownloadError err = result.Error;
+        if (err == VRCImageDownloadError.AccessDenied
+            || err == VRCImageDownloadError.InvalidURL
+            || err == VRCImageDownloadError.InvalidImage)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     private void EnforceHighResCacheLimit()
@@ -1808,6 +1862,11 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (_highResFailed != null)
         {
             _highResFailed[slot] = false;
+        }
+
+        if (_highResTransientFailed != null)
+        {
+            _highResTransientFailed[slot] = false;
         }
     }
 
