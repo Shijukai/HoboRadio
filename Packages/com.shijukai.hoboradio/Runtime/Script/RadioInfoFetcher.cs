@@ -272,6 +272,10 @@ public class RadioInfoFetcher : UdonSharpBehaviour
 
         ApplySignageHologramPose(0f);
         signageVisualRoot.gameObject.SetActive(false);
+        if (signage != null)
+        {
+            signage.SetSignageVisible(false);
+        }
     }
 
     private void SetSignageOpen(bool open)
@@ -299,13 +303,17 @@ public class RadioInfoFetcher : UdonSharpBehaviour
                 ApplySignageHologramPose(_signageAnimProgress);
                 signageVisualRoot.gameObject.SetActive(true);
             }
+            if (signage != null)
+            {
+                signage.SetSignageVisible(true);
+            }
         }
         else
         {
             _signageActiveExitDistance = 0f;
             if (signage != null)
             {
-                signage.ResetInteractionState();
+                signage.SetSignageVisible(false);
             }
         }
     }
@@ -371,7 +379,7 @@ public class RadioInfoFetcher : UdonSharpBehaviour
                 signageVisualRoot.gameObject.SetActive(false);
                 if (signage != null)
                 {
-                    signage.ResetInteractionState();
+                    signage.SetSignageVisible(false);
                 }
             }
         }

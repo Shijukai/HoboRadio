@@ -177,6 +177,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     private int _lastRadioStateIndex = -999;
     private bool _isPlayerNear = false;
     private bool _isManualMode = false;
+    private bool _isSignageVisible = true;
     private float _lastInteractTime = -10f;
     private float _nextDistanceCheckTime = 0f;
     private float _manualExitDistance = 0f;
@@ -327,6 +328,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     public void OnSignageInteract()
     {
+        if (!IsDisplayActive()) return;
+
         if (_isUntrustedBlocked)
         {
             if (Time.timeSinceLevelLoad - _lastInteractTime < imageDownloadInterval) return;
@@ -356,7 +359,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     public void OnSignagePrev()
     {
-        if (_isUntrustedBlocked || !HasMultipleDisplayableSlides()) return;
+        if (!IsDisplayActive() || _isUntrustedBlocked || !HasMultipleDisplayableSlides()) return;
 
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
@@ -374,7 +377,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     public void OnSignageNext()
     {
-        if (_isUntrustedBlocked || !HasMultipleDisplayableSlides()) return;
+        if (!IsDisplayActive() || _isUntrustedBlocked || !HasMultipleDisplayableSlides()) return;
 
         _isManualMode = true;
         _lastInteractTime = Time.timeSinceLevelLoad;
@@ -395,6 +398,32 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         ExitInteractionAndApproach();
     }
 
+    public void SetSignageVisible(bool visible)
+    {
+        if (_isSignageVisible == visible) return;
+        _isSignageVisible = visible;
+
+        if (visible)
+        {
+            _nextDistanceCheckTime = 0f;
+        }
+        else if (_isPlayerNear || _isManualMode)
+        {
+            ExitInteractionAndApproach();
+        }
+        else
+        {
+            SetManualModeUi(false);
+        }
+    }
+
+    private bool IsDisplayActive()
+    {
+        if (!_isSignageVisible) return false;
+        if (targetImage != null && !targetImage.gameObject.activeInHierarchy) return false;
+        return true;
+    }
+
     private void ExitInteractionAndApproach()
     {
         bool changed = _isPlayerNear || _isManualMode;
@@ -411,6 +440,15 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     private void UpdatePlayerDistance()
     {
+        if (!IsDisplayActive())
+        {
+            if (_isPlayerNear || _isManualMode)
+            {
+                ExitInteractionAndApproach();
+            }
+            return;
+        }
+
         if (!enableApproachHighRes && !_isPlayerNear && !_isManualMode) return;
 
         float now = Time.timeSinceLevelLoad;
