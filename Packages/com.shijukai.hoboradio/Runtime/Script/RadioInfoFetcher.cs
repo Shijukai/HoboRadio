@@ -14,7 +14,7 @@ public class RadioInfoFetcher : UdonSharpBehaviour
     [SerializeField] private VRCUrl[] infoUrls;
     [SerializeField] private TextMeshProUGUI masterTmp;
     [SerializeField] private HoboRadio_Controller radioController;
-    [SerializeField] private float refreshInterval = 60f;
+    [SerializeField] private float refreshInterval = 300f;
 
     [Header("Display Control")]
     [SerializeField] private GameObject displayRoot;
