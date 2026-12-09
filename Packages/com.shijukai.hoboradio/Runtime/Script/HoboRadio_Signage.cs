@@ -1122,10 +1122,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
         _activeSlots = slots;
         _activeIntervals = intervals;
-        _slideTimer = 0f;
 
         if (_activeSlots.Length == 0)
         {
+            _slideTimer = 0f;
             _currentSlideIndex = 0;
             _isManualMode = false;
             _manualExitDistance = 0f;
@@ -1139,7 +1139,15 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         }
 
         int preservedIndex = -1;
-        for (int i = 0; i < _activeSlots.Length; i++)
+        if (prevSlot >= 0
+            && _currentSlideIndex >= 0
+            && _currentSlideIndex < _activeSlots.Length
+            && _activeSlots[_currentSlideIndex] == prevSlot
+            && IsSlotDisplayable(prevSlot))
+        {
+            preservedIndex = _currentSlideIndex;
+        }
+        for (int i = 0; preservedIndex < 0 && i < _activeSlots.Length; i++)
         {
             if (_activeSlots[i] == prevSlot && IsSlotDisplayable(_activeSlots[i]))
             {
@@ -1151,11 +1159,16 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         if (preservedIndex >= 0)
         {
             _currentSlideIndex = preservedIndex;
+            if (_activeSlots.Length <= 1)
+            {
+                _slideTimer = 0f;
+            }
         }
         else
         {
             int firstDisplayable = FindNextDisplayableSlideIndex(0);
             _currentSlideIndex = firstDisplayable >= 0 ? firstDisplayable : 0;
+            _slideTimer = 0f;
         }
         if (_isManualMode)
         {
