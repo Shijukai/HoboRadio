@@ -1073,7 +1073,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             if (videoPlayer != null) videoPlayer.Stop();
             CancelPendingNoiseFadeOut();
             NoiseFadeOut();
-            if (statusText != null) statusText.text = "LOAD ERROR";
+            if (statusText != null) statusText.text = "LOAD FAILED";
 
             if (currentMode == 1)
             {
