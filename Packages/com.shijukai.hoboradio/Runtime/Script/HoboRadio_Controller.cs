@@ -46,6 +46,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     public TextMeshProUGUI channelText;
     public TextMeshProUGUI statusText;
     public GameObject debugCanvas;
+    public TextMeshProUGUI versionText;
 
     //AudioSettings
     public AudioSource channelNoiseSE;
