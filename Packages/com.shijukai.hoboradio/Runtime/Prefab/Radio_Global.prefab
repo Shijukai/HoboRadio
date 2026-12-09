@@ -3484,6 +3484,7 @@ MonoBehaviour:
   channelText: {fileID: 0}
   statusText: {fileID: 3115115976081600293}
   debugCanvas: {fileID: 6635185264704910886}
+  versionText: {fileID: 5377674614910345945}
   channelNoiseSE: {fileID: 8525164028012009305}
   videoPlayer: {fileID: 302561973931917328}
   videoAudioSource: {fileID: 1760466270750969450}
