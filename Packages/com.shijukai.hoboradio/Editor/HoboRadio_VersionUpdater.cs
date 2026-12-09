@@ -1,0 +1,316 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using PackageInfo = UnityEditor.PackageManager.PackageInfo;
+using PackageSource = UnityEditor.PackageManager.PackageSource;
+
+[InitializeOnLoad]
+public class HoboRadio_VersionUpdater : AssetPostprocessor, IProcessSceneWithReport
+{
+    private const string PackageRoot = "Packages/com.shijukai.hoboradio";
+    private const string PackageJsonPath = PackageRoot + "/package.json";
+    private const string LastSyncedVersionKeyPrefix = "HoboRadio_LastSyncedPackageVersion_";
+
+    private static bool _isSyncScheduled = false;
+
+    public int callbackOrder => -100;
+
+    [Serializable]
+    private class PackageManifest
+    {
+        public string version;
+    }
+
+    static HoboRadio_VersionUpdater()
+    {
+        string currentVersion = GetFormattedPackageVersion();
+        if (string.IsNullOrEmpty(currentVersion)) return;
+
+        string prefKey = GetLastSyncedVersionPrefKey();
+        string lastSyncedVersion = EditorPrefs.GetString(prefKey, "");
+        if (lastSyncedVersion != currentVersion)
+        {
+            ScheduleSync(true);
+        }
+    }
+
+    private static void OnPostprocessAllAssets(
+        string[] importedAssets,
+        string[] deletedAssets,
+        string[] movedAssets,
+        string[] movedFromAssetPaths)
+    {
+        if (ContainsPackageJson(importedAssets) || ContainsPackageJson(movedAssets))
+        {
+            ScheduleSync(true);
+        }
+    }
+
+    public void OnProcessScene(Scene scene, BuildReport report)
+    {
+        string versionText = GetFormattedPackageVersion();
+        if (string.IsNullOrEmpty(versionText)) return;
+
+        ApplyVersionToScene(scene, versionText, false);
+    }
+
+    [MenuItem("Tools/HoboRadio/Sync Version Texts")]
+    public static void SyncVersionTextsManually()
+    {
+        SyncPackagePrefabsAndOpenScenes(true);
+    }
+
+    private static bool ContainsPackageJson(string[] assetPaths)
+    {
+        if (assetPaths == null) return false;
+
+        for (int i = 0; i < assetPaths.Length; i++)
+        {
+            if (string.Equals(assetPaths[i], PackageJsonPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void ScheduleSync(bool forceSavePref)
+    {
+        if (_isSyncScheduled) return;
+        _isSyncScheduled = true;
+
+        EditorApplication.delayCall += () =>
+        {
+            _isSyncScheduled = false;
+            if (Application.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)
+            {
+                return;
+            }
+
+            SyncPackagePrefabsAndOpenScenes(forceSavePref);
+        };
+    }
+
+    private static void SyncPackagePrefabsAndOpenScenes(bool updatePref)
+    {
+        string versionText = GetFormattedPackageVersion();
+        if (string.IsNullOrEmpty(versionText)) return;
+
+        int updatedPrefabs = 0;
+        if (IsPackageWritable())
+        {
+            updatedPrefabs = ApplyVersionToPackagePrefabs(versionText);
+        }
+
+        int updatedSceneTexts = 0;
+        int sceneCount = SceneManager.sceneCount;
+        for (int i = 0; i < sceneCount; i++)
+        {
+            Scene scene = SceneManager.GetSceneAt(i);
+            updatedSceneTexts += ApplyVersionToScene(scene, versionText, true);
+        }
+
+        if (updatePref)
+        {
+            EditorPrefs.SetString(GetLastSyncedVersionPrefKey(), versionText);
+        }
+
+        if (updatedPrefabs > 0 || updatedSceneTexts > 0)
+        {
+            Debug.Log($"[HoboRadio] バージョン表記を {versionText} に同期しました（Prefab: {updatedPrefabs}件, Scene: {updatedSceneTexts}件）。");
+        }
+    }
+
+    private static int ApplyVersionToPackagePrefabs(string versionText)
+    {
+        string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { PackageRoot });
+        if (prefabGuids == null || prefabGuids.Length == 0) return 0;
+
+        int updatedPrefabCount = 0;
+        List<TMP_Text> targets = new List<TMP_Text>();
+
+        for (int i = 0; i < prefabGuids.Length; i++)
+        {
+            string prefabPath = AssetDatabase.GUIDToAssetPath(prefabGuids[i]);
+            if (string.IsNullOrEmpty(prefabPath)) continue;
+
+            string fullPath = Path.GetFullPath(prefabPath);
+            if (!File.Exists(fullPath) || (File.GetAttributes(fullPath) & FileAttributes.ReadOnly) != 0)
+            {
+                continue;
+            }
+
+            GameObject prefabRoot = null;
+            try
+            {
+                prefabRoot = PrefabUtility.LoadPrefabContents(prefabPath);
+                if (prefabRoot == null) continue;
+
+                targets.Clear();
+                CollectVersionTexts(prefabRoot, targets);
+                if (targets.Count == 0) continue;
+
+                bool modified = false;
+                for (int j = 0; j < targets.Count; j++)
+                {
+                    TMP_Text tmp = targets[j];
+                    if (tmp == null || tmp.text == versionText) continue;
+
+                    tmp.text = versionText;
+                    EditorUtility.SetDirty(tmp);
+                    modified = true;
+                }
+
+                if (modified)
+                {
+                    PrefabUtility.SaveAsPrefabAsset(prefabRoot, prefabPath);
+                    updatedPrefabCount++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[HoboRadio] Prefabバージョン同期に失敗しました ({prefabPath}): {ex.Message}");
+            }
+            finally
+            {
+                if (prefabRoot != null)
+                {
+                    PrefabUtility.UnloadPrefabContents(prefabRoot);
+                }
+            }
+        }
+
+        if (updatedPrefabCount > 0)
+        {
+            AssetDatabase.SaveAssets();
+        }
+
+        return updatedPrefabCount;
+    }
+
+    private static int ApplyVersionToScene(Scene scene, string versionText, bool recordUndo)
+    {
+        if (!scene.IsValid() || !scene.isLoaded) return 0;
+
+        GameObject[] rootObjects = scene.GetRootGameObjects();
+        if (rootObjects == null || rootObjects.Length == 0) return 0;
+
+        List<TMP_Text> targets = new List<TMP_Text>();
+        for (int i = 0; i < rootObjects.Length; i++)
+        {
+            CollectVersionTexts(rootObjects[i], targets);
+        }
+
+        int updatedCount = 0;
+        for (int i = 0; i < targets.Count; i++)
+        {
+            TMP_Text tmp = targets[i];
+            if (tmp == null || tmp.text == versionText) continue;
+
+            if (recordUndo)
+            {
+                Undo.RecordObject(tmp, "Sync HoboRadio Version Text");
+            }
+
+            tmp.text = versionText;
+            EditorUtility.SetDirty(tmp);
+
+            if (recordUndo)
+            {
+                PrefabUtility.RecordPrefabInstancePropertyModifications(tmp);
+            }
+
+            updatedCount++;
+        }
+
+        if (recordUndo && updatedCount > 0)
+        {
+            EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        return updatedCount;
+    }
+
+    /// <summary>
+    /// バージョン表示先のTMP_Textを収集します。
+    /// 将来、情報端末やサイネージ等へバージョン表示を追加する場合はここに追記します。
+    /// </summary>
+    private static void CollectVersionTexts(GameObject root, List<TMP_Text> results)
+    {
+        if (root == null || results == null) return;
+
+        HoboRadio_Controller[] controllers = root.GetComponentsInChildren<HoboRadio_Controller>(true);
+        for (int i = 0; i < controllers.Length; i++)
+        {
+            HoboRadio_Controller controller = controllers[i];
+            if (controller != null && controller.versionText != null && !results.Contains(controller.versionText))
+            {
+                results.Add(controller.versionText);
+            }
+        }
+    }
+
+    private static bool IsPackageWritable()
+    {
+        PackageInfo info = PackageInfo.FindForAssetPath(PackageJsonPath);
+        if (info != null)
+        {
+            return info.source == PackageSource.Embedded || info.source == PackageSource.Local;
+        }
+
+        string fullPath = Path.GetFullPath(PackageJsonPath);
+        return File.Exists(fullPath) && (File.GetAttributes(fullPath) & FileAttributes.ReadOnly) == 0;
+    }
+
+    public static string GetFormattedPackageVersion()
+    {
+        string rawVersion = null;
+
+        PackageInfo info = PackageInfo.FindForAssetPath(PackageJsonPath);
+        if (info != null && !string.IsNullOrEmpty(info.version))
+        {
+            rawVersion = info.version.Trim();
+        }
+
+        if (string.IsNullOrEmpty(rawVersion))
+        {
+            string fullPath = Path.GetFullPath(PackageJsonPath);
+            if (File.Exists(fullPath))
+            {
+                try
+                {
+                    string json = File.ReadAllText(fullPath);
+                    PackageManifest manifest = JsonUtility.FromJson<PackageManifest>(json);
+                    if (manifest != null && !string.IsNullOrEmpty(manifest.version))
+                    {
+                        rawVersion = manifest.version.Trim();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[HoboRadio] package.json の読み込みに失敗しました: {ex.Message}");
+                }
+            }
+        }
+
+        if (string.IsNullOrEmpty(rawVersion)) return "";
+        if (rawVersion.StartsWith("v", StringComparison.OrdinalIgnoreCase)) return rawVersion;
+
+        return "v" + rawVersion;
+    }
+
+    private static string GetLastSyncedVersionPrefKey()
+    {
+        return LastSyncedVersionKeyPrefix + Application.dataPath.GetHashCode();
+    }
+}
+#endif
