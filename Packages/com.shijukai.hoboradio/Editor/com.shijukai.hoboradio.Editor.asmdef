@@ -8,7 +8,7 @@
         "VRC.SDKBase.Editor",
         "com.shijukai.hoboradio",
         "UdonSharp.Runtime",
-        "UdonSharp.Editor"
+        "UdonSharp.Editor",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [
