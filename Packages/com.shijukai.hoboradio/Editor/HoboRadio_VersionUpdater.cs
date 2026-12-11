@@ -97,9 +97,20 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
         }
     }
 
+    [MenuItem("Tools/HoboRadio/Sync Version Texts", true)]
+    private static bool ValidateSyncVersionTextsManually()
+    {
+        return !EditorApplication.isPlayingOrWillChangePlaymode && !BuildPipeline.isBuildingPlayer;
+    }
+
     [MenuItem("Tools/HoboRadio/Sync Version Texts")]
     public static void SyncVersionTextsManually()
     {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)
+        {
+            return;
+        }
+
         SyncPackagePrefabsAndOpenScenes(true);
     }
 
