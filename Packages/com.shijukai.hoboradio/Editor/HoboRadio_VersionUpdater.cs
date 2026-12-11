@@ -172,13 +172,14 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
 
         int updatedPrefabCount = 0;
         List<TMP_Text> targets = new List<TMP_Text>();
+        PackageInfo packageInfo = PackageInfo.FindForAssetPath(PackageJsonPath);
 
         for (int i = 0; i < prefabGuids.Length; i++)
         {
             string prefabPath = AssetDatabase.GUIDToAssetPath(prefabGuids[i]);
             if (string.IsNullOrEmpty(prefabPath)) continue;
 
-            string fullPath = Path.GetFullPath(prefabPath);
+            string fullPath = ResolvePhysicalAssetPath(prefabPath, packageInfo);
             if (!File.Exists(fullPath) || (File.GetAttributes(fullPath) & FileAttributes.ReadOnly) != 0)
             {
                 continue;
@@ -304,6 +305,21 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
 
         string fullPath = Path.GetFullPath(PackageJsonPath);
         return File.Exists(fullPath) && (File.GetAttributes(fullPath) & FileAttributes.ReadOnly) == 0;
+    }
+
+    private static string ResolvePhysicalAssetPath(string assetPath, PackageInfo packageInfo)
+    {
+        if (packageInfo != null && !string.IsNullOrEmpty(packageInfo.resolvedPath))
+        {
+            string prefix = PackageRoot + "/";
+            if (assetPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string relativePath = assetPath.Substring(prefix.Length).Replace('/', Path.DirectorySeparatorChar);
+                return Path.Combine(packageInfo.resolvedPath, relativePath);
+            }
+        }
+
+        return Path.GetFullPath(assetPath);
     }
 
     public static string GetFormattedPackageVersion()
