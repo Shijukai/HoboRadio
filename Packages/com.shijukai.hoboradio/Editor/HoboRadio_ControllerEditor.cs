@@ -72,7 +72,26 @@ public class HoboRadio_ControllerEditor : Editor
         bool isGlobalChanged = EditorGUI.EndChangeCheck();
 
         EditorGUILayout.PropertyField(serializedObject.FindProperty("radioPowerOn"));
-        EditorGUILayout.PropertyField(serializedObject.FindProperty("currentChannelIndex"));
+        SerializedProperty channelProp = serializedObject.FindProperty("currentChannelIndex");
+        if (channelProp != null)
+        {
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("--- デフォルトチャンネル設定 ---", EditorStyles.boldLabel);
+
+            Rect rect = EditorGUILayout.GetControlRect();
+            GUIContent label = new GUIContent("Current Channel", channelProp.tooltip);
+            label = EditorGUI.BeginProperty(rect, label, channelProp);
+            bool prevMixed = EditorGUI.showMixedValue;
+            EditorGUI.showMixedValue = channelProp.hasMultipleDifferentValues;
+            EditorGUI.BeginChangeCheck();
+            int displayChannel = EditorGUI.IntSlider(rect, label, channelProp.intValue + 1, 1, 4);
+            if (EditorGUI.EndChangeCheck())
+            {
+                channelProp.intValue = Mathf.Clamp(displayChannel - 1, 0, 3);
+            }
+            EditorGUI.showMixedValue = prevMixed;
+            EditorGUI.EndProperty();
+        }
         EditorGUILayout.PropertyField(serializedObject.FindProperty("masterVolume"));
         EditorGUILayout.EndVertical();
 
