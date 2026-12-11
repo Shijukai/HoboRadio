@@ -413,7 +413,7 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
 
     private static string GetLastSyncedVersionPrefKey()
     {
-        return LastSyncedVersionKeyPrefix + Application.dataPath.GetHashCode();
+        return LastSyncedVersionKeyPrefix + Hash128.Compute(Application.dataPath).ToString();
     }
 }
 
