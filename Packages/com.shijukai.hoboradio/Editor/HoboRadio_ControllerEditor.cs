@@ -73,6 +73,7 @@ public class HoboRadio_ControllerEditor : Editor
 
         EditorGUILayout.PropertyField(serializedObject.FindProperty("radioPowerOn"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("currentChannelIndex"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("masterVolume"));
         EditorGUILayout.EndVertical();
 
         // 開発者モード時のみ内部設定を表示
@@ -80,7 +81,7 @@ public class HoboRadio_ControllerEditor : Editor
         {
             EditorGUILayout.Space(10);
             EditorGUILayout.HelpBox("開発者モードが有効です。", MessageType.Info);
-            DrawPropertiesExcluding(serializedObject, "m_Script", "isGlobal", "radioPowerOn", "currentChannelIndex");
+            DrawPropertiesExcluding(serializedObject, "m_Script", "isGlobal", "radioPowerOn", "currentChannelIndex", "masterVolume");
         }
 
         serializedObject.ApplyModifiedProperties();
