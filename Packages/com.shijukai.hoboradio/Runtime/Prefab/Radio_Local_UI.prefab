@@ -651,6 +651,18 @@ MonoBehaviour:
   scrollingRoot: {fileID: 2619547093328946931}
   scrollUdon: {fileID: 1047996935102034426}
   showClockWhenOff: 1
+  signage: {fileID: 0}
+  signageVisualRoot: {fileID: 0}
+  signageCanvasGroup: {fileID: 0}
+  signageToggleInteractTarget: {fileID: 0}
+  autoShowSignageOnApproach: 0
+  signageAutoShowDistance: 2.5
+  signageExitDistance: 4
+  signageDistanceCheckInterval: 0.3
+  signageDistanceOrigin: {fileID: 0}
+  signageOpenDuration: 0.3
+  signageCloseDuration: 0.25
+  signageHologramRiseOffset: 0.05
 --- !u!114 &370849523556061850
 MonoBehaviour:
   m_ObjectHideFlags: 0
