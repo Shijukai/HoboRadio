@@ -30,6 +30,8 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
     static HoboRadio_VersionUpdater()
     {
         EditorSceneManager.sceneOpened += OnSceneOpened;
+        EditorSceneManager.sceneSaving += OnSceneSaving;
+        EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
 
         string currentVersion = GetFormattedPackageVersion();
         if (string.IsNullOrEmpty(currentVersion)) return;
@@ -39,6 +41,30 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
         if (lastSyncedVersion != currentVersion)
         {
             ScheduleSync(true);
+        }
+    }
+
+    private static void OnPlayModeStateChanged(PlayModeStateChange state)
+    {
+        if (state != PlayModeStateChange.ExitingEditMode) return;
+
+        SyncPackagePrefabsAndOpenScenes(false);
+    }
+
+    private static void OnSceneSaving(Scene scene, string path)
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)
+        {
+            return;
+        }
+
+        string versionText = GetFormattedPackageVersion();
+        if (string.IsNullOrEmpty(versionText)) return;
+
+        int updated = ApplyVersionToScene(scene, versionText, false, true);
+        if (updated > 0)
+        {
+            Debug.Log($"[HoboRadio] シーン保存時にバージョン表記を {versionText} に同期しました（{updated}件）。");
         }
     }
 
@@ -52,7 +78,7 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
         string versionText = GetFormattedPackageVersion();
         if (string.IsNullOrEmpty(versionText)) return;
 
-        int updated = ApplyVersionToScene(scene, versionText, true);
+        int updated = ApplyVersionToScene(scene, versionText, true, true);
         if (updated > 0)
         {
             Debug.Log($"[HoboRadio] シーン開封時にバージョン表記を {versionText} に同期しました（{updated}件）。");
@@ -125,7 +151,7 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
         for (int i = 0; i < sceneCount; i++)
         {
             Scene scene = SceneManager.GetSceneAt(i);
-            updatedSceneTexts += ApplyVersionToScene(scene, versionText, true);
+            updatedSceneTexts += ApplyVersionToScene(scene, versionText, true, true);
         }
 
         if (updatePref)
@@ -206,7 +232,7 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
         return updatedPrefabCount;
     }
 
-    internal static int ApplyVersionToScene(Scene scene, string versionText, bool recordUndo)
+    internal static int ApplyVersionToScene(Scene scene, string versionText, bool recordUndo, bool recordPrefabModifications)
     {
         if (!scene.IsValid() || !scene.isLoaded) return 0;
 
@@ -233,7 +259,7 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
             tmp.text = versionText;
             EditorUtility.SetDirty(tmp);
 
-            if (recordUndo)
+            if (recordPrefabModifications)
             {
                 PrefabUtility.RecordPrefabInstancePropertyModifications(tmp);
             }
@@ -332,7 +358,7 @@ public class HoboRadio_VersionSceneProcessor : IProcessSceneWithReport
         string versionText = HoboRadio_VersionUpdater.GetFormattedPackageVersion();
         if (string.IsNullOrEmpty(versionText)) return;
 
-        int updated = HoboRadio_VersionUpdater.ApplyVersionToScene(scene, versionText, false);
+        int updated = HoboRadio_VersionUpdater.ApplyVersionToScene(scene, versionText, false, false);
         if (updated > 0)
         {
             Debug.Log($"[HoboRadio] ビルド/実行シーンのバージョン表記を {versionText} に反映しました（{updated}件）。");
