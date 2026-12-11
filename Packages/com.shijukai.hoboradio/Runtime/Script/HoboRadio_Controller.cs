@@ -11,20 +11,24 @@ using TMPro;
 public class HoboRadio_Controller : UdonSharpBehaviour
 {
     [Header("--- 同期設定 ---")]
-    [Tooltip("チェックを入れるとチャンネル切り替えがグローバルになります(電源、音量は同期しません)")]
+    [Tooltip("チェックを入れるとチャンネルおよび電源の切り替えがグローバルになります(音量は同期しません)")]
     [SerializeField] bool isGlobal = true;
 
     [Header("--- 自動起動設定 ---")]
     [Tooltip("チェックを入れるとワールドに入った時に電源が自動でONになります")]
     [UdonSynced, SerializeField] public bool radioPowerOn = true;
 
-    private const int ChannelCount = 4;
+    public const int ChannelCount = 4;
 
     [Header("--- デフォルトチャンネル設定 ---")]
     [Tooltip("電源を入れた時に最初に流れるチャンネルを設定できます")]
     [Range(0, ChannelCount - 1)]
     [UdonSynced, SerializeField] public int currentChannelIndex = 0;
 
+    [Header("--- 初期音量設定 ---")]
+    [Tooltip("ワールドに入った時の初期音量を設定できます(音量は同期しません)")]
+    [Range(0f, 1f)]
+    [SerializeField] public float masterVolume = 0.5f;
 
     [Header("--- 開発用（設定不要） ---")]
     [Tooltip("開発の際に使用する設定欄です。不具合の原因になりますのでお手を触れないようにお願いします")]
@@ -46,13 +50,12 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     public TextMeshProUGUI channelText;
     public TextMeshProUGUI statusText;
     public GameObject debugCanvas;
+    public TextMeshProUGUI versionText;
 
     //AudioSettings
     public AudioSource channelNoiseSE;
     public BaseVRCVideoPlayer videoPlayer;
     public AudioSource videoAudioSource;
-    [Range(0f, 1f)]
-    [HideInInspector] public float masterVolume = 0.5f;
     public UdonBehaviour infoFetcher;
 
     [HideInInspector, UdonSynced] public int currentMode = 0; // 0: Radio, 1: Tape
@@ -98,9 +101,13 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     private float videoLoadStartTime;
     private int retryCount = 0;
     private bool isRetryScheduled = false;
+    private float retryScheduledTime = 0f;
+    private bool isLocalLoadError = false;
+    private bool resetLocalTapeStartOnReady = false;
     private const int MaxRetryCount = 3;
-    private const float RetryDelay = 5f;
+    private const float RetryDelay = 6f;
     private const float LoadingTimeout = 45f;
+    private const float ClockSkewTolerance = 5f;
     private float lastVideoReadyTime = 0f;
 
     private bool isEjectAnimating = false;
@@ -149,6 +156,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         pendingInsertTape = null;
         waitingPlay = false;
         isRetryScheduled = false;
+        isLocalLoadError = false;
+        resetLocalTapeStartOnReady = false;
         isInteractedLocked = false;
         isRestoreLateJoinerScheduled = false;
         isPeriodicApplyScheduled = false;
@@ -165,6 +174,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             defaultRadioNoiseSE = channelNoiseSE.clip;
         }
+
+        UpdateMasterVolume(masterVolume);
 
         if (!isGlobal || Networking.IsOwner(gameObject))
         {
@@ -246,7 +257,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         // テープとリール・ハブの再生アニメーション
         if (currentMode == 1 && isTapeInserted && insertedTape != null)
         {
-            if (isTapePlaying || waitingPlay)
+            if ((isTapePlaying && !isLocalLoadError) || waitingPlay)
             {
                 Quaternion rotDelta = Quaternion.Euler(reelRotationSpeed * Time.deltaTime);
 
@@ -257,7 +268,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 if (insertedTape.hubRight != null) insertedTape.hubRight.localRotation = rotDelta * insertedTape.hubRight.localRotation;
             }
 
-            if (videoLoadStartTime > 0f && !isTapeStopped && !waitingPlay && videoPlayer != null && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady)
+            if (videoLoadStartTime > 0f && !isTapeStopped && !isLocalLoadError && !waitingPlay && videoPlayer != null && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady)
             {
                 if (videoPlayer.IsPlaying)
                 {
@@ -286,7 +297,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
             if (isTapeInserted && isTapePlaying && videoPlayer != null)
             {
-                if (videoLoadStartTime > 0f && !waitingPlay && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady)
+                if (videoLoadStartTime > 0f && !waitingPlay && !isLocalLoadError && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady)
                 {
                     tapeStartTime = -videoPlayer.GetTime();
                 }
@@ -294,7 +305,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 {
                     double elapsed = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds - tapeStartTime;
                     elapsed %= 86400.0;
-                    if (elapsed < 0) elapsed += 86400.0;
+                    if (elapsed < 0.0) elapsed += 86400.0;
+                    if (elapsed >= 86400.0 - ClockSkewTolerance) elapsed = 0.0;
                     tapeStartTime = -elapsed;
                 }
                 isTapePlaying = false;
@@ -310,6 +322,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             loadedPowerOn = false;
             waitingPlay = false;
             isRetryScheduled = false;
+            isLocalLoadError = false;
+            resetLocalTapeStartOnReady = false;
 
             // Fetcherに表示クリアを通知
             if (infoFetcher != null) infoFetcher.SendCustomEvent("ClearDisplay");
@@ -321,6 +335,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             loadedPowerOn = true;
             hasSyncedInitial = true;
             isRetryScheduled = false;
+            isLocalLoadError = false;
+            resetLocalTapeStartOnReady = false;
             retryCount = 0;
             if (radioAnimator != null) radioAnimator.SetTrigger("HoboRadio_PowerOn");
             lastDisplayedSecond = -1;
@@ -392,6 +408,10 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             isTapePlaying = false;
             isTapeStopped = true;
             waitingPlay = false;
+            isRetryScheduled = false;
+            isLocalLoadError = false;
+            resetLocalTapeStartOnReady = false;
+            if (statusText != null) statusText.text = "";
 
             CancelPendingNoiseFadeOut();
             StopChannelNoise();
@@ -408,7 +428,33 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     {
         if (isInteractedLocked || !isTapeInserted || !radioPowerOn || isEjecting || _accumulatedSeekTime != 0f) return;
 
-        if (!isTapeStopped) return;
+        if (!isTapeStopped && !isLocalLoadError) return;
+
+        if (isLocalLoadError && !isTapeStopped)
+        {
+            if (tapeMechanicsAudioSource != null && powerSwitchOnSE != null)
+            {
+                tapeMechanicsAudioSource.PlayOneShot(powerSwitchOnSE);
+            }
+
+            LockInteraction();
+            isLocalLoadError = false;
+            if (statusText != null) statusText.text = "";
+            retryCount = 0;
+            isRetryScheduled = false;
+            if (!isGlobal)
+            {
+                isTapePlaying = false;
+                tapeStartTime = 0;
+                resetLocalTapeStartOnReady = true;
+                if (insertedTape != null) insertedTape.UpdateTapeProgress(0f);
+            }
+            if (videoPlayer != null) videoPlayer.Stop();
+            waitingPlay = true;
+            SendCustomEventDelayedFrames(nameof(_ExecuteTapeLoad), 2);
+            UpdateVisuals();
+            return;
+        }
 
         TakeOwnership();
         if (tapeMechanicsAudioSource != null && powerSwitchOnSE != null)
@@ -418,7 +464,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
         LockInteraction();
         isTapeStopped = false;
-        isTapePlaying = true;
+        isTapePlaying = isGlobal;
+        isLocalLoadError = false;
         _PlayTape();
         if (isGlobal)
         {
@@ -431,7 +478,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     {
         if (isInteractedLocked || !isTapeInserted || !radioPowerOn || isEjecting || _accumulatedSeekTime != 0f) return;
 
-        if (isTapeStopped || waitingPlay) return;
+        if (isTapeStopped || waitingPlay || isLocalLoadError) return;
 
         LockInteraction();
         TakeOwnership();
@@ -466,7 +513,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     {
         if (isInteractedLocked || !isTapeInserted || !radioPowerOn || isEjecting) return;
 
-        if (isTapeStopped || videoPlayer == null || waitingPlay) return;
+        if (isTapeStopped || videoPlayer == null || waitingPlay || isLocalLoadError) return;
 
         if (tapeMechanicsAudioSource != null && powerSwitchOnSE != null)
         {
@@ -486,7 +533,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         if (isInteractedLocked || !isTapeInserted || !radioPowerOn || isEjecting) return;
         // 連続入力を可能にするためLockInteraction()は呼ばない
 
-        if (isTapeStopped || videoPlayer == null || waitingPlay) return;
+        if (isTapeStopped || videoPlayer == null || waitingPlay || isLocalLoadError) return;
 
         if (tapeMechanicsAudioSource != null && powerSwitchOnSE != null)
         {
@@ -604,6 +651,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 if (statusText != null) statusText.text = "";
                 waitingPlay = false;
                 isRetryScheduled = false;
+                isLocalLoadError = false;
                 if (infoFetcher != null) infoFetcher.SendCustomEvent("ClearDisplay");
             }
         }
@@ -626,12 +674,16 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             if (isTapeStopped || isEjecting)
             {
+                if (statusText != null) statusText.text = "";
+
                 if (videoPlayer != null)
                 {
-                    if (waitingPlay || (videoLoadStartTime > 0f && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady && videoPlayer.IsPlaying))
+                    if (waitingPlay || isLocalLoadError || (videoLoadStartTime > 0f && videoPlayer.gameObject.activeInHierarchy && videoPlayer.IsReady && videoPlayer.IsPlaying))
                     {
                         videoPlayer.Stop();
                         waitingPlay = false;
+                        isRetryScheduled = false;
+                        isLocalLoadError = false;
                         CancelPendingNoiseFadeOut();
                         StopChannelNoise();
                     }
@@ -642,15 +694,17 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 if (videoPlayer != null)
                 {
                     bool isVideoActive = videoPlayer.gameObject.activeInHierarchy;
-                    if (modeChanged || tapeChanged || powerChanged || ((!isVideoActive || !videoPlayer.IsReady) && !waitingPlay && !isRetryScheduled))
+                    if (modeChanged || tapeChanged || powerChanged || ((!isVideoActive || !videoPlayer.IsReady) && !waitingPlay && !isRetryScheduled && !isLocalLoadError))
                     {
+                        retryCount = 0;
                         isRetryScheduled = false;
+                        isLocalLoadError = false;
                         loadedTapeUrl = currentTapeUrl;
                         if (isVideoActive && videoPlayer.IsPlaying) videoPlayer.Stop();
                         waitingPlay = true;
                         SendCustomEventDelayedFrames(nameof(_ExecuteTapeLoad), 2);
                     }
-                    else if (videoLoadStartTime > 0f && isVideoActive && videoPlayer.IsReady && !waitingPlay)
+                    else if (videoLoadStartTime > 0f && isVideoActive && videoPlayer.IsReady && !waitingPlay && !isLocalLoadError)
                     {
                         if (isTapePlaying && !videoPlayer.IsPlaying)
                         {
@@ -691,6 +745,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             targetTime %= 86400f;
             if (targetTime < 0f) targetTime += 86400f;
+            if (targetTime >= 86400f - ClockSkewTolerance) targetTime = 0f;
         }
 
         float currentTime = videoPlayer.GetTime();
@@ -788,6 +843,9 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             return;
         }
 
+        isLocalLoadError = false;
+        resetLocalTapeStartOnReady = false;
+
         if (videoAudioSource != null) videoAudioSource.mute = false;
 
         if (videoPlayer != null)
@@ -822,11 +880,11 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         }
 
         Debug.Log($"[HoboRadio] LoadURL Executed (Attempt {retryCount + 1}): {channels[currentChannelIndex]}");
-        videoPlayer.LoadURL(channels[currentChannelIndex]);
         waitingPlay = true;
         isRetryScheduled = false;
         videoLoadStartTime = Time.timeSinceLevelLoad;
         SendCustomEventDelayedSeconds(nameof(_CheckLoadingTimeout), LoadingTimeout);
+        videoPlayer.LoadURL(channels[currentChannelIndex]);
     }
 
     private void UpdateVisuals()
@@ -850,8 +908,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         else if (!isSlotOpen && _animSlotOpen) { radioAnimator.SetTrigger("HoboRadio_SlotClose"); _animSlotOpen = false; }
 
         // ボタン沈み込み状態の同期
-        bool shouldPlayDown = isTapeInserted && !isTapeStopped && !isEjecting;
-        bool shouldPauseDown = isTapeInserted && !isTapePlaying && !isTapeStopped && !waitingPlay && !isEjecting;
+        bool shouldPlayDown = isTapeInserted && !isTapeStopped && !isEjecting && !isLocalLoadError;
+        bool shouldPauseDown = isTapeInserted && !isTapePlaying && !isTapeStopped && !waitingPlay && !isEjecting && !isLocalLoadError;
 
         if (shouldPlayDown && !_animPlayDown) { radioAnimator.SetTrigger("HoboRadio_PlayOn"); _animPlayDown = true; }
         else if (!shouldPlayDown && _animPlayDown) { radioAnimator.SetTrigger("HoboRadio_PlayOff"); _animPlayDown = false; }
@@ -877,6 +935,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         }
         waitingPlay = false;
         isRetryScheduled = false;
+        isLocalLoadError = false;
+        lastDisplayedSecond = -1;
 
         if (videoPlayer == null) return;
 
@@ -887,7 +947,14 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             if (videoAudioSource != null) videoAudioSource.mute = true;
 
             float targetTime;
-            if (!isTapePlaying)
+            if (resetLocalTapeStartOnReady)
+            {
+                resetLocalTapeStartOnReady = false;
+                isTapePlaying = true;
+                tapeStartTime = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds;
+                targetTime = 0f;
+            }
+            else if (!isTapePlaying)
             {
                 targetTime = (float)Math.Abs(tapeStartTime);
             }
@@ -902,7 +969,20 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 {
                     targetTime %= 86400f;
                     if (targetTime < 0f) targetTime += 86400f;
+                    if (targetTime >= 86400f - ClockSkewTolerance) targetTime = 0f;
                 }
+            }
+
+            float duration = videoPlayer.GetDuration();
+            bool isPastEnd = isTapePlaying ? (targetTime >= duration) : (targetTime > duration);
+            if (!float.IsNaN(duration) && !float.IsInfinity(duration) && duration > 0f && isPastEnd)
+            {
+                if (videoAudioSource != null) videoAudioSource.mute = false;
+                videoPlayer.Stop();
+                CancelPendingNoiseFadeOut();
+                StopChannelNoise();
+                OnVideoEnd();
+                return;
             }
             videoPlayer.SetTime(targetTime);
 
@@ -973,6 +1053,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             retryCount++;
             isRetryScheduled = true;
+            retryScheduledTime = Time.timeSinceLevelLoad;
             Debug.Log($"[HoboRadio] Retrying load in {RetryDelay}s ({retryCount}/{MaxRetryCount})...");
             if (statusText != null) statusText.text = $"RETRY {retryCount}/{MaxRetryCount}";
 
@@ -992,17 +1073,20 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             Debug.LogError("[HoboRadio] Load Failed: Max retry limit reached.");
             waitingPlay = false;
             isRetryScheduled = false;
+            isLocalLoadError = true;
+            resetLocalTapeStartOnReady = false;
             if (videoPlayer != null) videoPlayer.Stop();
             CancelPendingNoiseFadeOut();
             NoiseFadeOut();
-            if (statusText != null) statusText.text = "LOAD ERROR";
+            if (statusText != null) statusText.text = "LOAD FAILED";
 
             if (currentMode == 1)
             {
-                isTapePlaying = false;
-                isTapeStopped = true;
-                if (radioAnimator != null) radioAnimator.SetTrigger("HoboRadio_Stop");
-                if (isGlobal) RequestSerialization();
+                if (!isGlobal && isTapePlaying)
+                {
+                    isTapePlaying = false;
+                    tapeStartTime = 0;
+                }
                 UpdateVisuals();
             }
         }
@@ -1011,12 +1095,14 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     public void _RetryExecuteTapeLoad()
     {
         if (!isRetryScheduled) return;
+        if (Time.timeSinceLevelLoad - retryScheduledTime < RetryDelay - 0.1f) return;
         _ExecuteTapeLoad();
     }
 
     public void _RetryExecuteLoad()
     {
         if (!isRetryScheduled) return;
+        if (Time.timeSinceLevelLoad - retryScheduledTime < RetryDelay - 0.1f) return;
         _ExecuteLoad();
     }
 
@@ -1033,7 +1119,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             videoAudioSource.volume = masterVolume;
         }
 
-        if (channelNoiseSE != null && channelNoiseSE.isPlaying && noiseFadeMode == NoiseFadeNone)
+        if (channelNoiseSE != null && noiseFadeMode == NoiseFadeNone)
         {
             channelNoiseSE.volume = masterVolume;
         }
@@ -1176,6 +1262,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             isTapePlaying = false;
             isTapeStopped = true;
+            if (statusText != null) statusText.text = "";
             if (radioAnimator != null) radioAnimator.SetTrigger("HoboRadio_Stop");
             if (tapeMechanicsAudioSource != null && powerSwitchOnSE != null)
             {
@@ -1302,6 +1389,9 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         isTapePlaying = false;
         isTapeStopped = true;
         waitingPlay = false;
+        isRetryScheduled = false;
+        isLocalLoadError = false;
+        resetLocalTapeStartOnReady = false;
 
         CancelPendingNoiseFadeOut();
         StopChannelNoise();
@@ -1359,13 +1449,23 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
         retryCount = 0;
         isRetryScheduled = false;
+        isLocalLoadError = false;
+        resetLocalTapeStartOnReady = !isGlobal;
 
         if (insertedTape != null)
         {
             insertedTape.UpdateTapeProgress(0f);
         }
 
-        tapeStartTime = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds;
+        if (isGlobal)
+        {
+            tapeStartTime = Networking.GetNetworkDateTime().TimeOfDay.TotalSeconds;
+        }
+        else
+        {
+            isTapePlaying = false;
+            tapeStartTime = 0;
+        }
 
         if (videoPlayer != null) videoPlayer.Stop();
         waitingPlay = true;
@@ -1381,6 +1481,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             waitingPlay = false;
             isRetryScheduled = false;
+            resetLocalTapeStartOnReady = false;
             StopChannelNoise();
             if (statusText != null) statusText.text = "BLANK TAPE";
             return;
@@ -1389,12 +1490,10 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         if (videoPlayer != null)
         {
             Debug.Log($"[HoboRadio] LoadURL Executed (Tape Attempt {retryCount + 1}): {currentTapeUrl}");
-            videoPlayer.LoadURL(currentTapeUrl);
             waitingPlay = true;
             isRetryScheduled = false;
             videoLoadStartTime = Time.timeSinceLevelLoad;
             SendCustomEventDelayedSeconds(nameof(_CheckLoadingTimeout), LoadingTimeout);
-
             if (channelNoiseSE != null && tapeLoadingSE != null)
             {
                 CancelPendingNoiseFadeOut();
@@ -1403,6 +1502,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
                 if (!channelNoiseSE.isPlaying) channelNoiseSE.Play();
                 noiseFadeMode = NoiseFadeNone;
             }
+
+            videoPlayer.LoadURL(currentTapeUrl);
         }
     }
 

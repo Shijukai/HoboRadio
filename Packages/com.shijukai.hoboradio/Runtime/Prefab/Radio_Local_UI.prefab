@@ -646,11 +646,23 @@ MonoBehaviour:
   - url: https://media.shijukairadio.com/info/ch4
   masterTmp: {fileID: 1154550779723607689}
   radioController: {fileID: 2815444158879912488}
-  refreshInterval: 3600
+  refreshInterval: 300
   displayRoot: {fileID: 650134156248449764}
   scrollingRoot: {fileID: 2619547093328946931}
   scrollUdon: {fileID: 1047996935102034426}
   showClockWhenOff: 1
+  signage: {fileID: 0}
+  signageVisualRoot: {fileID: 0}
+  signageCanvasGroup: {fileID: 0}
+  signageToggleInteractTarget: {fileID: 0}
+  autoShowSignageOnApproach: 0
+  signageAutoShowDistance: 2.5
+  signageExitDistance: 4
+  signageDistanceCheckInterval: 0.3
+  signageDistanceOrigin: {fileID: 0}
+  signageOpenDuration: 0.3
+  signageCloseDuration: 0.25
+  signageHologramRiseOffset: 0.05
 --- !u!114 &370849523556061850
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2207,7 +2219,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: v2.2.0
+  m_text: v2.3.0
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
   m_sharedMaterial: {fileID: 4476784263328823423, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
@@ -4069,6 +4081,7 @@ MonoBehaviour:
   isGlobal: 0
   radioPowerOn: 1
   currentChannelIndex: 0
+  masterVolume: 0.5
   radioAnimator: {fileID: 0}
   channels:
   - url: https://media.shijukairadio.com/stream/ch1
@@ -4082,10 +4095,10 @@ MonoBehaviour:
   channelText: {fileID: 390038702691922033}
   statusText: {fileID: 7661789378524359243}
   debugCanvas: {fileID: 7786361528694860895}
+  versionText: {fileID: 8587523970799594899}
   channelNoiseSE: {fileID: 5698711809734983120}
   videoPlayer: {fileID: 5705073457391701656}
   videoAudioSource: {fileID: 4156740579978612955}
-  masterVolume: 0.5
   infoFetcher: {fileID: 370849523556061850}
   currentMode: 0
   isTapeInserted: 0
