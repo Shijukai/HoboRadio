@@ -3151,6 +3151,7 @@ MonoBehaviour:
   isGlobal: 1
   radioPowerOn: 1
   currentChannelIndex: 0
+  masterVolume: 0.5
   radioAnimator: {fileID: 0}
   channels:
   - url: https://media.shijukairadio.com/stream/ch1
@@ -3168,7 +3169,6 @@ MonoBehaviour:
   channelNoiseSE: {fileID: 1839197310909721500}
   videoPlayer: {fileID: 7086502870711976179}
   videoAudioSource: {fileID: 4695335947850424167}
-  masterVolume: 0.5
   infoFetcher: {fileID: 8780268492032497952}
   currentMode: 0
   isTapeInserted: 0
@@ -4684,7 +4684,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: v2.2.1
+  m_text: v2.3.0
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
   m_sharedMaterial: {fileID: 4476784263328823423, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
