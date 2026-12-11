@@ -97,13 +97,13 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
         }
     }
 
-    [MenuItem("Tools/HoboRadio/Sync Version Texts", true)]
+    [MenuItem("Tools/Shijukai/HoboRadio_SyncVersion", true)]
     private static bool ValidateSyncVersionTextsManually()
     {
         return !EditorApplication.isPlayingOrWillChangePlaymode && !BuildPipeline.isBuildingPlayer;
     }
 
-    [MenuItem("Tools/HoboRadio/Sync Version Texts")]
+    [MenuItem("Tools/Shijukai/HoboRadio_SyncVersion")]
     public static void SyncVersionTextsManually()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)
