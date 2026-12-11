@@ -18,7 +18,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     [Tooltip("チェックを入れるとワールドに入った時に電源が自動でONになります")]
     [UdonSynced, SerializeField] public bool radioPowerOn = true;
 
-    private const int ChannelCount = 4;
+    public const int ChannelCount = 4;
 
     [Header("--- デフォルトチャンネル設定 ---")]
     [Tooltip("電源を入れた時に最初に流れるチャンネルを設定できます")]
