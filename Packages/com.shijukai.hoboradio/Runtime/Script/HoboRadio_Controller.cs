@@ -18,13 +18,17 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     [Tooltip("チェックを入れるとワールドに入った時に電源が自動でONになります")]
     [UdonSynced, SerializeField] public bool radioPowerOn = true;
 
-    private const int ChannelCount = 4;
+    public const int ChannelCount = 4;
 
     [Header("--- デフォルトチャンネル設定 ---")]
     [Tooltip("電源を入れた時に最初に流れるチャンネルを設定できます")]
     [Range(0, ChannelCount - 1)]
     [UdonSynced, SerializeField] public int currentChannelIndex = 0;
 
+    [Header("--- 初期音量設定 ---")]
+    [Tooltip("ワールドに入った時の初期音量を設定できます(音量は同期しません)")]
+    [Range(0f, 1f)]
+    [SerializeField] public float masterVolume = 0.5f;
 
     [Header("--- 開発用（設定不要） ---")]
     [Tooltip("開発の際に使用する設定欄です。不具合の原因になりますのでお手を触れないようにお願いします")]
@@ -52,8 +56,6 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     public AudioSource channelNoiseSE;
     public BaseVRCVideoPlayer videoPlayer;
     public AudioSource videoAudioSource;
-    [Range(0f, 1f)]
-    [HideInInspector] public float masterVolume = 0.5f;
     public UdonBehaviour infoFetcher;
 
     [HideInInspector, UdonSynced] public int currentMode = 0; // 0: Radio, 1: Tape
@@ -172,6 +174,8 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         {
             defaultRadioNoiseSE = channelNoiseSE.clip;
         }
+
+        UpdateMasterVolume(masterVolume);
 
         if (!isGlobal || Networking.IsOwner(gameObject))
         {
@@ -1115,7 +1119,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
             videoAudioSource.volume = masterVolume;
         }
 
-        if (channelNoiseSE != null && channelNoiseSE.isPlaying && noiseFadeMode == NoiseFadeNone)
+        if (channelNoiseSE != null && noiseFadeMode == NoiseFadeNone)
         {
             channelNoiseSE.volume = masterVolume;
         }

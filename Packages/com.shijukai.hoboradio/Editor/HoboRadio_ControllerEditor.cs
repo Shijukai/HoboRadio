@@ -72,7 +72,29 @@ public class HoboRadio_ControllerEditor : Editor
         bool isGlobalChanged = EditorGUI.EndChangeCheck();
 
         EditorGUILayout.PropertyField(serializedObject.FindProperty("radioPowerOn"));
-        EditorGUILayout.PropertyField(serializedObject.FindProperty("currentChannelIndex"));
+        SerializedProperty channelProp = serializedObject.FindProperty("currentChannelIndex");
+        if (channelProp != null)
+        {
+            int maxChannel = Mathf.Max(1, HoboRadio_Controller.ChannelCount);
+
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("--- デフォルトチャンネル設定 ---", EditorStyles.boldLabel);
+
+            Rect rect = EditorGUILayout.GetControlRect();
+            GUIContent label = new GUIContent("Current Channel", channelProp.tooltip);
+            label = EditorGUI.BeginProperty(rect, label, channelProp);
+            bool prevMixed = EditorGUI.showMixedValue;
+            EditorGUI.showMixedValue = channelProp.hasMultipleDifferentValues;
+            EditorGUI.BeginChangeCheck();
+            int displayChannel = EditorGUI.IntSlider(rect, label, channelProp.intValue + 1, 1, maxChannel);
+            if (EditorGUI.EndChangeCheck())
+            {
+                channelProp.intValue = Mathf.Clamp(displayChannel - 1, 0, maxChannel - 1);
+            }
+            EditorGUI.showMixedValue = prevMixed;
+            EditorGUI.EndProperty();
+        }
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("masterVolume"));
         EditorGUILayout.EndVertical();
 
         // 開発者モード時のみ内部設定を表示
@@ -80,7 +102,7 @@ public class HoboRadio_ControllerEditor : Editor
         {
             EditorGUILayout.Space(10);
             EditorGUILayout.HelpBox("開発者モードが有効です。", MessageType.Info);
-            DrawPropertiesExcluding(serializedObject, "m_Script", "isGlobal", "radioPowerOn", "currentChannelIndex");
+            DrawPropertiesExcluding(serializedObject, "m_Script", "isGlobal", "radioPowerOn", "currentChannelIndex", "masterVolume");
         }
 
         serializedObject.ApplyModifiedProperties();
