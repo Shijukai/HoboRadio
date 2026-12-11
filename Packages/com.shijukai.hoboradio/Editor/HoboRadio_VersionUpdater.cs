@@ -233,8 +233,15 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
 
                 if (modified)
                 {
-                    PrefabUtility.SaveAsPrefabAsset(prefabRoot, prefabPath);
-                    updatedPrefabCount++;
+                    PrefabUtility.SaveAsPrefabAsset(prefabRoot, prefabPath, out bool success);
+                    if (success)
+                    {
+                        updatedPrefabCount++;
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[HoboRadio] Prefabバージョン同期の保存に失敗しました ({prefabPath})");
+                    }
                 }
             }
             catch (Exception ex)
