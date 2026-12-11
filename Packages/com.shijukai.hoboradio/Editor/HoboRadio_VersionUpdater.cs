@@ -252,17 +252,37 @@ public class HoboRadio_VersionUpdater : AssetPostprocessor
             TMP_Text tmp = targets[i];
             if (tmp == null || tmp.text == versionText) continue;
 
-            if (recordUndo)
+            bool revertedToPrefab = false;
+            if (recordPrefabModifications && PrefabUtility.IsPartOfPrefabInstance(tmp))
             {
-                Undo.RecordObject(tmp, "Sync HoboRadio Version Text");
+                TMP_Text sourceTmp = PrefabUtility.GetCorrespondingObjectFromSource(tmp);
+                if (sourceTmp != null && sourceTmp.text == versionText)
+                {
+                    SerializedObject tmpSO = new SerializedObject(tmp);
+                    SerializedProperty textProp = tmpSO.FindProperty("m_text");
+                    if (textProp != null && textProp.prefabOverride)
+                    {
+                        InteractionMode mode = recordUndo ? InteractionMode.UserAction : InteractionMode.AutomatedAction;
+                        PrefabUtility.RevertPropertyOverride(textProp, mode);
+                        revertedToPrefab = tmp.text == versionText;
+                    }
+                }
             }
 
-            tmp.text = versionText;
-            EditorUtility.SetDirty(tmp);
-
-            if (recordPrefabModifications)
+            if (!revertedToPrefab)
             {
-                PrefabUtility.RecordPrefabInstancePropertyModifications(tmp);
+                if (recordUndo)
+                {
+                    Undo.RecordObject(tmp, "Sync HoboRadio Version Text");
+                }
+
+                tmp.text = versionText;
+                EditorUtility.SetDirty(tmp);
+
+                if (recordPrefabModifications)
+                {
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(tmp);
+                }
             }
 
             updatedCount++;
