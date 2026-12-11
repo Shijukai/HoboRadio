@@ -48,7 +48,11 @@ Inspectorを確認していただくと項目が並んでいると思います�
 **初期チャンネルの設定**  
 -  導入後、Hierarchy上でRadio_〇〇/Radio_Rootをクリック、
 CurrentChannelIndexの数値を0-3の間で変更すると、
-0でCH1、1でCH2、2でCH3、3でCH4が初期チャンネルになります。 
+0でCH1、1でCH2、2でCH3、3でCH4が初期チャンネルになります。
+
+**初期音量の設定**
+- 導入後、Hierarchy上で `Radio_〇〇/Radio_Root` を選択し、Inspector上の `Master Volume` スライダー（`0`〜`1`、初期値 `0.5`）を変更すると、ワールドに入った時の初期音量を調整できます。
+- 音量は各プレイヤーのローカル設定となり、他プレイヤーへは同期されません。
 
 **情報表示端末（Radio_Information）の設定**
 - 導入後、Hierarchy上で `Radio_Information/Script/Root` を選択すると、Inspectorから以下の項目を設定できます。
