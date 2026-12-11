@@ -149,6 +149,272 @@ public class HoboTapeEditor : Editor
     }
 }
 
+[CustomEditor(typeof(HoboRadio_Signage))]
+public class HoboRadio_SignageEditor : Editor
+{
+    private Texture2D logoTexture;
+
+    private void OnEnable()
+    {
+        logoTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/com.shijukai.hoboradio/Runtime/Material/UI/HoboRadio_Logo.png");
+    }
+
+    public override void OnInspectorGUI()
+    {
+        serializedObject.Update();
+
+        HoboRadio_ControllerEditor.DrawLogo(logoTexture, "Hobo Radio Signage");
+
+        EditorGUILayout.Space(10);
+
+        SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty enableApproachProp = serializedObject.FindProperty("enableApproachHighRes");
+        SerializedProperty approachDistProp = serializedObject.FindProperty("approachHighResDistance");
+        SerializedProperty exitDistProp = serializedObject.FindProperty("exitDistance");
+        SerializedProperty maxCacheProp = serializedObject.FindProperty("maxHighResCache");
+
+        // 基本設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("基本設定 (Basic Settings)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        if (radioControllerProp != null)
+        {
+            EditorGUILayout.PropertyField(radioControllerProp, new GUIContent("連動するラジオ本体", radioControllerProp.tooltip));
+            if (radioControllerProp.objectReferenceValue == null)
+            {
+                EditorGUILayout.HelpBox("ラジオ本体が未設定のため、常時オフライン表示（番組表一覧など）として動作します。", MessageType.Info);
+            }
+        }
+        EditorGUILayout.EndVertical();
+
+        EditorGUILayout.Space(6);
+
+        // 表示・距離設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("表示・距離設定 (Display & Distance)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        bool showApproachDist = false;
+        if (enableApproachProp != null)
+        {
+            EditorGUILayout.PropertyField(enableApproachProp, new GUIContent("接近時に自動で高画質化", enableApproachProp.tooltip));
+            showApproachDist = enableApproachProp.boolValue;
+        }
+
+        if (showApproachDist && approachDistProp != null)
+        {
+            EditorGUI.indentLevel++;
+            EditorGUILayout.PropertyField(approachDistProp, new GUIContent("高画質化する接近距離 (m)", approachDistProp.tooltip));
+            EditorGUI.indentLevel--;
+        }
+
+        if (exitDistProp != null)
+        {
+            EditorGUILayout.PropertyField(exitDistProp, new GUIContent("離脱距離 (m)", exitDistProp.tooltip));
+        }
+
+        if (maxCacheProp != null)
+        {
+            EditorGUILayout.PropertyField(maxCacheProp, new GUIContent("高画質キャッシュ上限枚数", maxCacheProp.tooltip));
+        }
+        EditorGUILayout.EndVertical();
+
+        // 開発者モード時のみ内部設定を表示
+        if (HoboRadio_ControllerEditor.isDebugMode)
+        {
+            EditorGUILayout.Space(10);
+            EditorGUILayout.HelpBox("開発者モードが有効です。", MessageType.Info);
+            if (!showApproachDist && approachDistProp != null)
+            {
+                EditorGUILayout.PropertyField(approachDistProp);
+            }
+            DrawPropertiesExcluding(
+                serializedObject,
+                "m_Script",
+                "radioController",
+                "enableApproachHighRes",
+                "approachHighResDistance",
+                "exitDistance",
+                "maxHighResCache"
+            );
+        }
+
+        serializedObject.ApplyModifiedProperties();
+    }
+}
+
+[CustomEditor(typeof(RadioInfoFetcher))]
+public class RadioInfoFetcherEditor : Editor
+{
+    private Texture2D logoTexture;
+
+    private void OnEnable()
+    {
+        logoTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Packages/com.shijukai.hoboradio/Runtime/Material/UI/HoboRadio_Logo.png");
+    }
+
+    public override void OnInspectorGUI()
+    {
+        serializedObject.Update();
+
+        HoboRadio_ControllerEditor.DrawLogo(logoTexture, "Radio Info Fetcher");
+
+        EditorGUILayout.Space(10);
+
+        SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty showClockProp = serializedObject.FindProperty("showClockWhenOff");
+        SerializedProperty autoShowProp = serializedObject.FindProperty("autoShowSignageOnApproach");
+        SerializedProperty autoShowDistProp = serializedObject.FindProperty("signageAutoShowDistance");
+        SerializedProperty exitDistProp = serializedObject.FindProperty("signageExitDistance");
+
+        // 基本設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("基本設定 (Basic Settings)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        bool radioControllerChanged = false;
+        if (radioControllerProp != null)
+        {
+            EditorGUI.BeginChangeCheck();
+            EditorGUILayout.PropertyField(radioControllerProp, new GUIContent("連動するラジオ本体", radioControllerProp.tooltip));
+            radioControllerChanged = EditorGUI.EndChangeCheck();
+        }
+
+        if (showClockProp != null)
+        {
+            EditorGUILayout.PropertyField(showClockProp, new GUIContent("電源OFF時に時計を表示", showClockProp.tooltip));
+        }
+        EditorGUILayout.EndVertical();
+
+        EditorGUILayout.Space(6);
+
+        // サイネージ表示設定ボックス
+        EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField("サイネージ表示設定 (Signage Settings)", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        bool showAutoDist = false;
+        if (autoShowProp != null)
+        {
+            EditorGUILayout.PropertyField(autoShowProp, new GUIContent("接近時にサイネージを自動表示", autoShowProp.tooltip));
+            showAutoDist = autoShowProp.boolValue;
+        }
+
+        if (showAutoDist)
+        {
+            if (autoShowDistProp != null)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(autoShowDistProp, new GUIContent("自動表示する接近距離 (m)", autoShowDistProp.tooltip));
+                EditorGUI.indentLevel--;
+            }
+            EditorGUILayout.HelpBox("接近自動表示が有効なため、情報端末側のサイネージ開閉インタラクト判定は実行時に自動で無効化されます。", MessageType.Info);
+        }
+
+        if (exitDistProp != null)
+        {
+            EditorGUILayout.PropertyField(exitDistProp, new GUIContent("サイネージを閉じる離脱距離 (m)", exitDistProp.tooltip));
+        }
+        EditorGUILayout.EndVertical();
+
+        // 開発者モード時のみ内部設定を表示
+        if (HoboRadio_ControllerEditor.isDebugMode)
+        {
+            EditorGUILayout.Space(10);
+            EditorGUILayout.HelpBox("開発者モードが有効です。", MessageType.Info);
+            if (!showAutoDist && autoShowDistProp != null)
+            {
+                EditorGUILayout.PropertyField(autoShowDistProp);
+            }
+            DrawPropertiesExcluding(
+                serializedObject,
+                "m_Script",
+                "radioController",
+                "showClockWhenOff",
+                "autoShowSignageOnApproach",
+                "signageAutoShowDistance",
+                "signageExitDistance"
+            );
+        }
+
+        HoboRadio_Controller[] previousRadios = null;
+        if (radioControllerChanged && radioControllerProp != null)
+        {
+            previousRadios = new HoboRadio_Controller[targets.Length];
+            for (int i = 0; i < targets.Length; i++)
+            {
+                RadioInfoFetcher fetcher = targets[i] as RadioInfoFetcher;
+                if (fetcher == null) continue;
+                SerializedObject fetcherSO = new SerializedObject(fetcher);
+                SerializedProperty prevProp = fetcherSO.FindProperty("radioController");
+                if (prevProp != null)
+                {
+                    previousRadios[i] = prevProp.objectReferenceValue as HoboRadio_Controller;
+                }
+            }
+        }
+
+        serializedObject.ApplyModifiedProperties();
+
+        if (radioControllerChanged && radioControllerProp != null && previousRadios != null)
+        {
+            HoboRadio_Controller nextRadio = radioControllerProp.objectReferenceValue as HoboRadio_Controller;
+
+            for (int i = 0; i < targets.Length; i++)
+            {
+                RadioInfoFetcher fetcher = targets[i] as RadioInfoFetcher;
+                if (fetcher == null) continue;
+
+                SerializedObject fetcherSO = new SerializedObject(fetcher);
+                SerializedProperty targetSignageProp = fetcherSO.FindProperty("signage");
+                if (targetSignageProp != null)
+                {
+                    HoboRadio_Signage linkedSignage = targetSignageProp.objectReferenceValue as HoboRadio_Signage;
+                    if (linkedSignage != null)
+                    {
+                        SerializedObject signageSO = new SerializedObject(linkedSignage);
+                        SerializedProperty signageRadioProp = signageSO.FindProperty("radioController");
+                        if (signageRadioProp != null)
+                        {
+                            signageRadioProp.objectReferenceValue = nextRadio;
+                            signageSO.ApplyModifiedProperties();
+                        }
+                    }
+                }
+
+                HoboRadio_Controller prevRadio = previousRadios[i];
+                if (prevRadio == nextRadio) continue;
+
+                Component fetcherUdon = fetcher.gameObject.GetComponent("UdonBehaviour");
+                if (fetcherUdon == null) continue;
+
+                if (prevRadio != null)
+                {
+                    SerializedObject prevRadioSO = new SerializedObject(prevRadio);
+                    SerializedProperty prevFetcherProp = prevRadioSO.FindProperty("infoFetcher");
+                    if (prevFetcherProp != null && prevFetcherProp.objectReferenceValue == fetcherUdon)
+                    {
+                        prevFetcherProp.objectReferenceValue = null;
+                        prevRadioSO.ApplyModifiedProperties();
+                    }
+                }
+
+                if (nextRadio != null)
+                {
+                    SerializedObject nextRadioSO = new SerializedObject(nextRadio);
+                    SerializedProperty nextFetcherProp = nextRadioSO.FindProperty("infoFetcher");
+                    if (nextFetcherProp != null && nextFetcherProp.objectReferenceValue != fetcherUdon)
+                    {
+                        nextFetcherProp.objectReferenceValue = fetcherUdon;
+                        nextRadioSO.ApplyModifiedProperties();
+                    }
+                }
+            }
+        }
+    }
+}
+
 [InitializeOnLoad]
 public static class HoboRadio_HierarchyMonitor
 {

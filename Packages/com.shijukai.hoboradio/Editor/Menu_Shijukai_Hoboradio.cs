@@ -9,6 +9,7 @@ public static class Menu_Shijukai_Hoboradio
     private const string GUID_LOCAL = "9ceb1a35aad7f114aa5acc520e50f4f8";
     private const string GUID_LOCAL_UI = "b6c378c68dde3af4d9f8acfc4dedc578";
     private const string GUID_INFO = "722f3715e10fc76409088b329bc2ab68";
+    private const string GUID_SIGNAGE = "8cb6cab1725230b459a8180940d3392a";
 
     // Item List Global===========================================
     [MenuItem("GameObject/HoboRadio/Global/Radio_Global", false, 10)]
@@ -41,39 +42,9 @@ public static class Menu_Shijukai_Hoboradio
             return;
         }
 
-        GameObject radioContainer = null; // 外枠（Radio_Global等）
-        GameObject targetRoot = null;      // Udon（HoboRadio_Controller）があるRoot
-
-        // 選択対象からRadio_Rootを特定
-        if (selectedObj.name == "Radio_Root" || selectedObj.GetComponent("HoboRadio_Controller") != null)
+        if (!TryFindRadioTarget(selectedObj, out GameObject radioContainer, out HoboRadio_Controller targetController))
         {
-            targetRoot = selectedObj;
-            radioContainer = selectedObj.transform.parent != null ? selectedObj.transform.parent.gameObject : selectedObj;
-        }
-        else
-        {
-            radioContainer = selectedObj;
-            Transform rootTrans = selectedObj.transform.Find("Radio_Root");
-            if (rootTrans != null)
-            {
-                targetRoot = rootTrans.gameObject;
-            }
-            else
-            {
-                foreach (Transform child in selectedObj.transform)
-                {
-                    if (child.GetComponent("UdonBehaviour") != null)
-                    {
-                        targetRoot = child.gameObject;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (targetRoot == null)
-        {
-            EditorUtility.DisplayDialog("HoboRadio", "Radio_Rootが見つかりませんでした。対象を正しく選択してください。", "OK");
+            EditorUtility.DisplayDialog("HoboRadio", "HoboRadio_Controllerが見つかりませんでした。ラジオ本体を選択してください。", "OK");
             return;
         }
 
@@ -97,83 +68,161 @@ public static class Menu_Shijukai_Hoboradio
         Undo.RegisterCreatedObjectUndo(instance, "Create Radio_Information");
 
         // --- 相互アタッチ処理 ---
-        bool linkedToRadio = false;
+        // 1. 配下の全コンポーネント（RadioInfoFetcher / HoboRadio_Signage）-> Radio_Root へ一括アタッチ
+        int linkedToRadioCount = LinkRadioControllers(instance, targetController);
+        bool linkedToRadio = linkedToRadioCount > 0;
         bool linkedToInfo = false;
 
-        // 1. OLED(InfoFetcher) -> Radio_Root へのアタッチ (Info成功コードを採用)
-        var infoMonos = instance.GetComponentsInChildren<MonoBehaviour>(true);
-        foreach (var mono in infoMonos)
-        {
-            if (mono == null) continue;
-            SerializedObject so = new SerializedObject(mono);
-            SerializedProperty prop = so.FindProperty("radioController");
-
-            if (prop != null)
-            {
-                var targetUdon = targetRoot.GetComponent("HoboRadio_Controller");
-                if (targetUdon != null)
-                {
-                    prop.objectReferenceValue = targetUdon;
-                    so.ApplyModifiedProperties();
-                    linkedToRadio = true;
-                }
-                break;
-            }
-        }
-
-        // 2. Radio_Root(Controller) -> OLED(InfoFetcher) へのアタッチ (Radio成功コードを採用)
+        // 2. Radio_Root(Controller) -> OLED(RadioInfoFetcher) へのアタッチ
         Component infoUdon = null;
-        Transform fetcherTransform = instance.transform.Find("Script/Root");
-
-        // パスから取得
-        if (fetcherTransform != null)
+        RadioInfoFetcher fetcher = instance.GetComponentInChildren<RadioInfoFetcher>(true);
+        if (fetcher != null)
         {
-            infoUdon = fetcherTransform.GetComponent("UdonBehaviour");
+            infoUdon = fetcher.gameObject.GetComponent("UdonBehaviour");
         }
 
-        // パスで見つからない場合は予備として全探索
+        // 予備として固定パスから取得
         if (infoUdon == null)
         {
-            foreach (var m in infoMonos)
+            Transform fetcherTransform = instance.transform.Find("Script/Root");
+            if (fetcherTransform != null)
             {
-                if (m != null && new SerializedObject(m).FindProperty("radioController") != null)
-                {
-                    infoUdon = m;
-                    break;
-                }
+                infoUdon = fetcherTransform.GetComponent("UdonBehaviour");
             }
         }
 
         if (infoUdon != null)
         {
-            var rootMonos = targetRoot.GetComponents<MonoBehaviour>();
-            foreach (var mono in rootMonos)
-            {
-                if (mono == null) continue;
-                SerializedObject soRadio = new SerializedObject(mono);
-                SerializedProperty propFetcher = soRadio.FindProperty("infoFetcher");
+            SerializedObject soRadio = new SerializedObject(targetController);
+            SerializedProperty propFetcher = soRadio.FindProperty("infoFetcher");
 
-                if (propFetcher != null)
-                {
-                    propFetcher.objectReferenceValue = infoUdon;
-                    soRadio.ApplyModifiedProperties();
-                    linkedToInfo = true;
-                    break;
-                }
+            if (propFetcher != null)
+            {
+                propFetcher.objectReferenceValue = infoUdon;
+                soRadio.ApplyModifiedProperties();
+                linkedToInfo = true;
             }
         }
 
         // 実行結果のログ出力
         if (linkedToRadio && linkedToInfo)
         {
-            Debug.Log($"<color=cyan>[HoboRadio]</color> {radioContainer.name} と {instance.name} の相互アタッチが完了しました。");
+            Debug.Log($"<color=cyan>[HoboRadio]</color> {radioContainer.name} と {instance.name} の相互アタッチが完了しました（radioController: {linkedToRadioCount}件）。");
         }
         else
         {
-            Debug.LogWarning($"[HoboRadio] アタッチ不完全: Radio->Info({linkedToInfo}), Info->Radio({linkedToRadio})");
+            Debug.LogWarning($"[HoboRadio] アタッチ不完全: Radio->Info({linkedToInfo}), Info->Radio({linkedToRadioCount}件)");
         }
 
         Selection.activeObject = instance;
+    }
+
+    [MenuItem("GameObject/HoboRadio/Radio_Signage", false, 31)]
+    static void Create_Radio_Signage(MenuCommand cmd)
+    {
+        string path = AssetDatabase.GUIDToAssetPath(GUID_SIGNAGE);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (prefab == null)
+        {
+            Debug.LogError($"[HoboRadio] Prefab not found for GUID: {GUID_SIGNAGE}. 名前変更ではなく「削除して作り直し」をしていませんか？");
+            return;
+        }
+
+        GameObject selectedObj = cmd.context as GameObject ?? Selection.activeGameObject;
+        bool hasRadio = TryFindRadioTarget(selectedObj, out GameObject radioContainer, out HoboRadio_Controller targetController);
+
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+
+        if (hasRadio)
+        {
+            Transform finalParent = radioContainer.transform.parent;
+            GameObjectUtility.SetParentAndAlign(instance, finalParent != null ? finalParent.gameObject : null);
+            instance.transform.position = radioContainer.transform.position;
+            instance.transform.rotation = radioContainer.transform.rotation;
+
+            Undo.RegisterCreatedObjectUndo(instance, "Create Radio_Signage");
+
+            int linkedCount = LinkRadioControllers(instance, targetController);
+            if (linkedCount > 0)
+            {
+                Debug.Log($"<color=cyan>[HoboRadio]</color> {radioContainer.name} に {instance.name} をリンクして配置しました。");
+            }
+            else
+            {
+                Debug.LogWarning($"[HoboRadio] {instance.name} に radioController を持つコンポーネントが見つかりませんでした。");
+            }
+        }
+        else
+        {
+            GameObjectUtility.SetParentAndAlign(instance, cmd.context as GameObject);
+            Undo.RegisterCreatedObjectUndo(instance, "Create Radio_Signage");
+            Debug.Log($"<color=cyan>[HoboRadio]</color> {instance.name} を未接続（常時オフライン表示）状態で配置しました。ラジオと連動させる場合は Inspector から連動するラジオ本体を設定してください。");
+        }
+
+        Selection.activeObject = instance;
+    }
+
+    private static bool TryFindRadioTarget(GameObject selectedObj, out GameObject radioContainer, out HoboRadio_Controller targetController)
+    {
+        radioContainer = null;
+        targetController = null;
+
+        if (selectedObj == null) return false;
+
+        HoboRadio_Controller directController = selectedObj.GetComponent<HoboRadio_Controller>();
+        if (directController != null)
+        {
+            targetController = directController;
+            radioContainer = selectedObj.transform.parent != null ? selectedObj.transform.parent.gameObject : selectedObj;
+            return true;
+        }
+
+        Transform rootTrans = selectedObj.transform.Find("Radio_Root");
+        if (rootTrans != null)
+        {
+            HoboRadio_Controller rootController = rootTrans.GetComponent<HoboRadio_Controller>();
+            if (rootController != null)
+            {
+                targetController = rootController;
+                radioContainer = selectedObj;
+                return true;
+            }
+        }
+
+        foreach (Transform child in selectedObj.transform)
+        {
+            HoboRadio_Controller childController = child.GetComponent<HoboRadio_Controller>();
+            if (childController != null)
+            {
+                targetController = childController;
+                radioContainer = selectedObj;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int LinkRadioControllers(GameObject instance, HoboRadio_Controller targetController)
+    {
+        if (instance == null || targetController == null) return 0;
+
+        int linkedCount = 0;
+        var monos = instance.GetComponentsInChildren<MonoBehaviour>(true);
+        foreach (var mono in monos)
+        {
+            if (mono == null) continue;
+            SerializedObject so = new SerializedObject(mono);
+            SerializedProperty prop = so.FindProperty("radioController");
+            if (prop != null)
+            {
+                prop.objectReferenceValue = targetController;
+                so.ApplyModifiedProperties();
+                linkedCount++;
+            }
+        }
+
+        return linkedCount;
     }
 
     // 汎用生成処理
