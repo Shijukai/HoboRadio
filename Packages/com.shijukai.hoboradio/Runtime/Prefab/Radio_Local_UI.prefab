@@ -646,11 +646,23 @@ MonoBehaviour:
   - url: https://media.shijukairadio.com/info/ch4
   masterTmp: {fileID: 1154550779723607689}
   radioController: {fileID: 2815444158879912488}
-  refreshInterval: 3600
+  refreshInterval: 300
   displayRoot: {fileID: 650134156248449764}
   scrollingRoot: {fileID: 2619547093328946931}
   scrollUdon: {fileID: 1047996935102034426}
   showClockWhenOff: 1
+  signage: {fileID: 0}
+  signageVisualRoot: {fileID: 0}
+  signageCanvasGroup: {fileID: 0}
+  signageToggleInteractTarget: {fileID: 0}
+  autoShowSignageOnApproach: 0
+  signageAutoShowDistance: 2.5
+  signageExitDistance: 4
+  signageDistanceCheckInterval: 0.3
+  signageDistanceOrigin: {fileID: 0}
+  signageOpenDuration: 0.3
+  signageCloseDuration: 0.25
+  signageHologramRiseOffset: 0.05
 --- !u!114 &370849523556061850
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -667,6 +679,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -2367,6 +2380,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -3031,6 +3045,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -3994,6 +4009,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -4120,6 +4136,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -4306,6 +4323,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0

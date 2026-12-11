@@ -458,7 +458,7 @@ MonoBehaviour:
   - url: https://media.shijukairadio.com/info/ch4
   masterTmp: {fileID: 8597325877568040460}
   radioController: {fileID: 0}
-  refreshInterval: 3600
+  refreshInterval: 300
   displayRoot: {fileID: 2482243526596997643}
   scrollingRoot: {fileID: 3454552501495218637}
   scrollUdon: {fileID: 3710974593285971459}
