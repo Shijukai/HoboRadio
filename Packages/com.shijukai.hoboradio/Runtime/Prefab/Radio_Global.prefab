@@ -96,6 +96,7 @@ MonoBehaviour:
   interactText: Switch channels
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -318,6 +319,7 @@ MonoBehaviour:
   interactText: On / Off
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -822,6 +824,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -1537,6 +1540,7 @@ MonoBehaviour:
   interactText: Stop / Eject
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -1705,6 +1709,7 @@ MonoBehaviour:
   interactText: Pause
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -1809,6 +1814,7 @@ MonoBehaviour:
   interactText: Fast Forward
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -1913,6 +1919,7 @@ MonoBehaviour:
   interactText: Rewind
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -2562,6 +2569,7 @@ MonoBehaviour:
   interactText: Play
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -3003,7 +3011,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: v2.2.0
+  m_text: v2.2.1
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
   m_sharedMaterial: {fileID: 4476784263328823423, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
@@ -3476,6 +3484,7 @@ MonoBehaviour:
   channelText: {fileID: 0}
   statusText: {fileID: 3115115976081600293}
   debugCanvas: {fileID: 6635185264704910886}
+  versionText: {fileID: 5377674614910345945}
   channelNoiseSE: {fileID: 8525164028012009305}
   videoPlayer: {fileID: 302561973931917328}
   videoAudioSource: {fileID: 1760466270750969450}
@@ -3518,6 +3527,7 @@ MonoBehaviour:
   interactText: Use
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -3675,6 +3685,7 @@ MonoBehaviour:
   interactText: Howto/Information
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
@@ -3762,6 +3773,7 @@ MonoBehaviour:
   interactText: Volume
   interactTextGO: {fileID: 0}
   proximity: 2
+  OutlineRenderers: []
   SynchronizePosition: 0
   AllowCollisionOwnershipTransfer: 0
   Reliable: 0
