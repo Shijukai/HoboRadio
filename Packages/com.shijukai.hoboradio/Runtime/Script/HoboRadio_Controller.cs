@@ -35,7 +35,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     [SerializeField] public Animator radioAnimator;
 
     //ChannelSettings
-    [HideInInspector] public VRCUrl[] channels = new VRCUrl[ChannelCount];
+    public VRCUrl[] channels = new VRCUrl[ChannelCount];
     [HideInInspector] private int loadedChannelIndex = -1;
     private int loadedMode = -1;
     private bool loadedPowerOn = true;
