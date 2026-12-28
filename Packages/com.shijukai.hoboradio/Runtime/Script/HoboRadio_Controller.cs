@@ -44,7 +44,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
     //AnimationSettings
 
-    [SerializeField, HideInInspector] private float[] channelDialValues = new float[] { 0.416f, 0.43f, 0.45f, 0.47f, 0.49f };
+    private float[] channelDialValues = new float[] { 0.416f, 0.43f, 0.45f, 0.47f, 0.49f };
 
     //UISettings
     public TextMeshProUGUI channelText;
