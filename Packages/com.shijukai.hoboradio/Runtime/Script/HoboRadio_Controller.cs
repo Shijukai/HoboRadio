@@ -18,7 +18,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     [Tooltip("チェックを入れるとワールドに入った時に電源が自動でONになります")]
     [UdonSynced, SerializeField] public bool radioPowerOn = true;
 
-    public const int ChannelCount = 4;
+    public const int ChannelCount = 5;
 
     [Header("--- デフォルトチャンネル設定 ---")]
     [Tooltip("電源を入れた時に最初に流れるチャンネルを設定できます")]
@@ -44,7 +44,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
     //AnimationSettings
 
-    [SerializeField, HideInInspector] private float[] channelDialValues = new float[] { 0.416f, 0.43f, 0.45f, 0.47f };
+    [SerializeField, HideInInspector] private float[] channelDialValues = new float[] { 0.416f, 0.43f, 0.45f, 0.47f, 0.49f };
 
     //UISettings
     public TextMeshProUGUI channelText;
