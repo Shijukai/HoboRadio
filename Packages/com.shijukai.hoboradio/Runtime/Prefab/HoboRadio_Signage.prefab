@@ -1401,6 +1401,8 @@ MonoBehaviour:
   - url: https://site.shijukairadio.com/media/world/posters/low/2.png
   - url: https://site.shijukairadio.com/media/world/posters/low/3.png
   - url: https://site.shijukairadio.com/media/world/posters/low/4.png
+  - url: https://site.shijukairadio.com/media/world/posters/low/ch5.png
+  - url: https://site.shijukairadio.com/media/world/posters/low/ch5.png
   highResUrls:
   - url: https://site.shijukairadio.com/media/world/timetable/ch1.png
   - url: https://site.shijukairadio.com/media/world/timetable/ch2.png
@@ -1418,6 +1420,8 @@ MonoBehaviour:
   - url: https://site.shijukairadio.com/media/world/posters/2.png
   - url: https://site.shijukairadio.com/media/world/posters/3.png
   - url: https://site.shijukairadio.com/media/world/posters/4.png
+  - url: https://site.shijukairadio.com/media/world/posters/ch5.png
+  - url: https://site.shijukairadio.com/media/world/posters/ch5.png
   signageJsonUrl:
     url: https://site.shijukairadio.com/media/world/signage.json
   defaultSlideInterval: 10
@@ -1428,7 +1432,8 @@ MonoBehaviour:
   ch2Slots: 01000000
   ch3Slots: 06000000
   ch4Slots: 03000000
-  offlineSlots: 000000000100000003000000
+  ch5Slots: 10000000
+  offlineSlots: 00000000010000000300000010000000
   maxHighResCache: 8
   highResReleaseDelay: 5
   imageDownloadInterval: 5.5
