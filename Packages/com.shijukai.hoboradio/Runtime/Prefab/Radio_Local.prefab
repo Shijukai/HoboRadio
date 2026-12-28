@@ -348,7 +348,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &672847593227930923
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3566,14 +3566,12 @@ MonoBehaviour:
   - url: https://media.shijukairadio.com/stream/ch2
   - url: https://media.shijukairadio.com/stream/ch3
   - url: https://media.shijukairadio.com/stream/ch4
-  channelDialValues:
-  - 0.416
-  - 0.43
-  - 0.45
+  - url: https://media.shijukairadio.com/stream/ch5
   channelText: {fileID: 0}
   statusText: {fileID: 2166159297809277720}
   debugCanvas: {fileID: 1309389493525699428}
   versionText: {fileID: 4870392163745907361}
+  channelHowtoText: {fileID: 0}
   channelNoiseSE: {fileID: 5454837084528525904}
   videoPlayer: {fileID: 6102284811139871515}
   videoAudioSource: {fileID: 108148820330905443}

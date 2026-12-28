@@ -3159,14 +3159,12 @@ MonoBehaviour:
   - url: https://media.shijukairadio.com/stream/ch2
   - url: https://media.shijukairadio.com/stream/ch3
   - url: https://media.shijukairadio.com/stream/ch4
-  channelDialValues:
-  - 0.416
-  - 0.43
-  - 0.45
+  - url: https://media.shijukairadio.com/stream/ch5
   channelText: {fileID: 6364378952200213877}
   statusText: {fileID: 8952199345093437878}
   debugCanvas: {fileID: 1612423084022566732}
   versionText: {fileID: 8458409634624733898}
+  channelHowtoText: {fileID: 8717546565346154712}
   channelNoiseSE: {fileID: 1839197310909721500}
   videoPlayer: {fileID: 7086502870711976179}
   videoAudioSource: {fileID: 4695335947850424167}

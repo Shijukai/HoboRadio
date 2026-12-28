@@ -1401,8 +1401,8 @@ MonoBehaviour:
   - url: https://site.shijukairadio.com/media/world/posters/low/2.png
   - url: https://site.shijukairadio.com/media/world/posters/low/3.png
   - url: https://site.shijukairadio.com/media/world/posters/low/4.png
-  - url: https://site.shijukairadio.com/media/world/posters/low/ch5.png
-  - url: https://site.shijukairadio.com/media/world/posters/low/ch5.png
+  - url: https://site.shijukairadio.com/media/world/timetable/low/ch5.png
+  - url: https://site.shijukairadio.com/media/world/onair/low/ch5.png
   highResUrls:
   - url: https://site.shijukairadio.com/media/world/timetable/ch1.png
   - url: https://site.shijukairadio.com/media/world/timetable/ch2.png
@@ -1420,8 +1420,8 @@ MonoBehaviour:
   - url: https://site.shijukairadio.com/media/world/posters/2.png
   - url: https://site.shijukairadio.com/media/world/posters/3.png
   - url: https://site.shijukairadio.com/media/world/posters/4.png
-  - url: https://site.shijukairadio.com/media/world/posters/ch5.png
-  - url: https://site.shijukairadio.com/media/world/posters/ch5.png
+  - url: https://site.shijukairadio.com/media/world/timetable/ch5.png
+  - url: https://site.shijukairadio.com/media/world/onair/ch5.png
   signageJsonUrl:
     url: https://site.shijukairadio.com/media/world/signage.json
   defaultSlideInterval: 10
