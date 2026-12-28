@@ -51,6 +51,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     public TextMeshProUGUI statusText;
     public GameObject debugCanvas;
     public TextMeshProUGUI versionText;
+    public TextMeshProUGUI channelHowtoText;
 
     //AudioSettings
     public AudioSource channelNoiseSE;
@@ -173,6 +174,11 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         if (channelNoiseSE != null)
         {
             defaultRadioNoiseSE = channelNoiseSE.clip;
+        }
+
+        if (channelHowtoText != null)
+        {
+            channelHowtoText.text = $"チャンネル切り替えボタンです\n1-{ChannelCount}チャンネルに順番に切り替わります";
         }
 
         UpdateMasterVolume(masterVolume);
