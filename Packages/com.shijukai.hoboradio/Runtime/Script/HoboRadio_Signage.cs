@@ -12,8 +12,8 @@ using VRC.Udon.Common.Interfaces;
 [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
 public class HoboRadio_Signage : UdonSharpBehaviour
 {
-    private const int DefaultSlotCount = 16;
-    private const int DefaultChannelCount = 4;
+    private const int DefaultSlotCount = 18;
+    private const int DefaultChannelCount = 5;
     private const int OfflineStateIndex = -1;
     private const float JsonInFlightTimeout = 60.0f;
     private const int MaxJsonRetryCount = 3;
@@ -40,7 +40,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [Tooltip("通常時にインタラクトを受け付けるオブジェクト（例: Col_Interact）。手動操作モード中は非表示にし、離脱時に再表示します")]
     [SerializeField] private GameObject interactTarget;
 
-    [Header("--- 固定URL設定（最大16スロット） ---")]
+    [Header("--- 固定URL設定（最大18スロット） ---")]
     [SerializeField]
     private VRCUrl[] lowResUrls = new VRCUrl[]
     {
@@ -60,6 +60,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         new VRCUrl("https://site.shijukairadio.com/media/world/posters/low/2.png"),     // 13: 自由枠2
         new VRCUrl("https://site.shijukairadio.com/media/world/posters/low/3.png"),     // 14: 自由枠3
         new VRCUrl("https://site.shijukairadio.com/media/world/posters/low/4.png"),     // 15: 自由枠4
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/low/ch5.png"), // 16: CH5 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/low/ch5.png"),     // 17: CH5 放送中ポスター
     };
     [Tooltip("未設定（空）または軽量版と同一URLの場合は軽量版テクスチャを共有します")]
     [SerializeField]
@@ -81,6 +83,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
         new VRCUrl("https://site.shijukairadio.com/media/world/posters/2.png"),         // 13: 自由枠2
         new VRCUrl("https://site.shijukairadio.com/media/world/posters/3.png"),         // 14: 自由枠3
         new VRCUrl("https://site.shijukairadio.com/media/world/posters/4.png"),         // 15: 自由枠4
+        new VRCUrl("https://site.shijukairadio.com/media/world/timetable/ch5.png"),     // 16: CH5 番組表
+        new VRCUrl("https://site.shijukairadio.com/media/world/onair/ch5.png"),         // 17: CH5 放送中ポスター
     };
 
     [Header("--- JSONメタデータ連携（正式経路） ---")]
@@ -99,9 +103,10 @@ public class HoboRadio_Signage : UdonSharpBehaviour
     [SerializeField] private int[] ch2Slots = new int[] { 1 };
     [SerializeField] private int[] ch3Slots = new int[] { 6 };
     [SerializeField] private int[] ch4Slots = new int[] { 3 };
+    [SerializeField] private int[] ch5Slots = new int[] { 16 };
 
-    [Tooltip("電源OFF・テープ再生時に表示するスロット番号（現在利用可能な1・2・4CH番組表）")]
-    [SerializeField] private int[] offlineSlots = new int[] { 0, 1, 3 };
+    [Tooltip("電源OFF・テープ再生時に表示するスロット番号（現在利用可能な1・2・4・5CH番組表）")]
+    [SerializeField] private int[] offlineSlots = new int[] { 0, 1, 3, 16 };
 
     [Header("--- メモリ・通信・操作パラメータ ---")]
     [Tooltip("閲覧中にVRAMへ保持する高画質テクスチャの最大枚数")]
@@ -1152,6 +1157,9 @@ public class HoboRadio_Signage : UdonSharpBehaviour
                 break;
             case 3:
                 srcSlots = ch4Slots;
+                break;
+            case 4:
+                srcSlots = ch5Slots;
                 break;
             default:
                 srcSlots = offlineSlots;

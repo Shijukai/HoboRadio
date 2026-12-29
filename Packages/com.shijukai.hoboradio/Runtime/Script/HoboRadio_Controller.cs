@@ -18,7 +18,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     [Tooltip("チェックを入れるとワールドに入った時に電源が自動でONになります")]
     [UdonSynced, SerializeField] public bool radioPowerOn = true;
 
-    public const int ChannelCount = 4;
+    public const int ChannelCount = 5;
 
     [Header("--- デフォルトチャンネル設定 ---")]
     [Tooltip("電源を入れた時に最初に流れるチャンネルを設定できます")]
@@ -35,7 +35,7 @@ public class HoboRadio_Controller : UdonSharpBehaviour
     [SerializeField] public Animator radioAnimator;
 
     //ChannelSettings
-    [HideInInspector] public VRCUrl[] channels = new VRCUrl[ChannelCount];
+    public VRCUrl[] channels = new VRCUrl[ChannelCount];
     [HideInInspector] private int loadedChannelIndex = -1;
     private int loadedMode = -1;
     private bool loadedPowerOn = true;
@@ -44,13 +44,14 @@ public class HoboRadio_Controller : UdonSharpBehaviour
 
     //AnimationSettings
 
-    [SerializeField, HideInInspector] private float[] channelDialValues = new float[] { 0.416f, 0.43f, 0.45f, 0.47f };
+    private float[] channelDialValues = new float[] { 0.416f, 0.43f, 0.45f, 0.47f, 0.49f };
 
     //UISettings
     public TextMeshProUGUI channelText;
     public TextMeshProUGUI statusText;
     public GameObject debugCanvas;
     public TextMeshProUGUI versionText;
+    public TextMeshProUGUI channelHowtoText;
 
     //AudioSettings
     public AudioSource channelNoiseSE;
@@ -173,6 +174,11 @@ public class HoboRadio_Controller : UdonSharpBehaviour
         if (channelNoiseSE != null)
         {
             defaultRadioNoiseSE = channelNoiseSE.clip;
+        }
+
+        if (channelHowtoText != null)
+        {
+            channelHowtoText.text = $"チャンネル切り替えボタンです\n1-{ChannelCount}チャンネルに順番に切り替わります";
         }
 
         UpdateMasterVolume(masterVolume);
