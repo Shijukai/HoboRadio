@@ -2763,13 +2763,26 @@ MonoBehaviour:
   - url: https://media.shijukairadio.com/info/ch2
   - url: https://media.shijukairadio.com/info/ch3
   - url: https://media.shijukairadio.com/info/ch4
+  - url: https://media.shijukairadio.com/info/ch5
   masterTmp: {fileID: 2625098803777540019}
   radioController: {fileID: 8926188241337688801}
-  refreshInterval: 3600
+  refreshInterval: 300
   displayRoot: {fileID: 3395224643915581005}
   scrollingRoot: {fileID: 232239561828015612}
   scrollUdon: {fileID: 7464307708215246474}
   showClockWhenOff: 1
+  signage: {fileID: 0}
+  signageVisualRoot: {fileID: 0}
+  signageCanvasGroup: {fileID: 0}
+  signageToggleInteractTarget: {fileID: 0}
+  autoShowSignageOnApproach: 0
+  signageAutoShowDistance: 2.5
+  signageExitDistance: 4
+  signageDistanceCheckInterval: 0.3
+  signageDistanceOrigin: {fileID: 0}
+  signageOpenDuration: 0.3
+  signageCloseDuration: 0.25
+  signageHologramRiseOffset: 0.05
 --- !u!114 &8780268492032497952
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3139,23 +3152,22 @@ MonoBehaviour:
   isGlobal: 1
   radioPowerOn: 1
   currentChannelIndex: 0
+  masterVolume: 0.5
   radioAnimator: {fileID: 0}
   channels:
   - url: https://media.shijukairadio.com/stream/ch1
   - url: https://media.shijukairadio.com/stream/ch2
   - url: https://media.shijukairadio.com/stream/ch3
   - url: https://media.shijukairadio.com/stream/ch4
-  channelDialValues:
-  - 0.416
-  - 0.43
-  - 0.45
+  - url: https://media.shijukairadio.com/stream/ch5
   channelText: {fileID: 6364378952200213877}
   statusText: {fileID: 8952199345093437878}
   debugCanvas: {fileID: 1612423084022566732}
+  versionText: {fileID: 8458409634624733898}
+  channelHowtoText: {fileID: 8717546565346154712}
   channelNoiseSE: {fileID: 1839197310909721500}
   videoPlayer: {fileID: 7086502870711976179}
   videoAudioSource: {fileID: 4695335947850424167}
-  masterVolume: 0.5
   infoFetcher: {fileID: 8780268492032497952}
   currentMode: 0
   isTapeInserted: 0
@@ -4671,7 +4683,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: v2.2.0
+  m_text: v2.3.0
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
   m_sharedMaterial: {fileID: 4476784263328823423, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
@@ -5279,7 +5291,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u30C1\u30E3\u30F3\u30CD\u30EB\u5207\u308A\u66FF\u3048\u30DC\u30BF\u30F3\u3067\u3059\n1-4\u30C1\u30E3\u30F3\u30CD\u30EB\u306B\u9806\u756A\u306B\u5207\u308A\u66FF\u308F\u308A\u307E\u3059"
+  m_text: "\u30C1\u30E3\u30F3\u30CD\u30EB\u5207\u308A\u66FF\u3048\u30DC\u30BF\u30F3\u3067\u3059\n1-5\u30C1\u30E3\u30F3\u30CD\u30EB\u306B\u9806\u756A\u306B\u5207\u308A\u66FF\u308F\u308A\u307E\u3059"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}
   m_sharedMaterial: {fileID: 4476784263328823423, guid: 2cadaa33581fc6843a2f56f75e332e6f, type: 2}

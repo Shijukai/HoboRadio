@@ -1,5 +1,6 @@
 ﻿using UdonSharp;
 using UnityEngine;
+using VRC.SDKBase;
 
 public enum RadioButtonType
 {
@@ -11,6 +12,8 @@ public enum RadioButtonType
     FastForward,
     Rewind,
     Debug,
+    SignageInteract,
+    SignageToggle,
 }
 
 [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
@@ -51,6 +54,12 @@ public class HoboRadio_Button : UdonSharpBehaviour
                 break;
             case RadioButtonType.Debug:
                 targetUdon.SendCustomEvent("InteractButtonDebug");
+                break;
+            case RadioButtonType.SignageInteract:
+                targetUdon.SendCustomEvent("OnSignageInteract");
+                break;
+            case RadioButtonType.SignageToggle:
+                targetUdon.SendCustomEvent("OnSignageToggle");
                 break;
         }
     }

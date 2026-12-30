@@ -15,6 +15,16 @@ public class VolumeSlider : UdonSharpBehaviour
     private bool isOperating;
     private VRCPlayerApi.TrackingDataType activeHand;
 
+    void Start()
+    {
+        if (controller != null && knob != null)
+        {
+            Vector3 localPos = knob.localPosition;
+            localPos.z = Mathf.Lerp(minZ, maxZ, Mathf.Clamp01(controller.masterVolume));
+            knob.localPosition = localPos;
+        }
+    }
+
     void Update()
     {
         if (!isOperating) return;
