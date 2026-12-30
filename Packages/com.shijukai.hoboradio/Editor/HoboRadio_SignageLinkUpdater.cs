@@ -141,6 +141,12 @@ public static class HoboRadio_SignageLinkUpdater
         }
 
         SerializedObject signageSO = new SerializedObject(linkedSignage);
+        SerializedProperty disableLinkProp = signageSO.FindProperty("disableRadioLink");
+        if (disableLinkProp != null && disableLinkProp.boolValue)
+        {
+            return false;
+        }
+
         SerializedProperty signageRadioProp = signageSO.FindProperty("radioController");
         if (signageRadioProp == null || signageRadioProp.objectReferenceValue != null)
         {
