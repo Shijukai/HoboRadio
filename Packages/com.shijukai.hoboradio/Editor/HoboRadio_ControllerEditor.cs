@@ -190,6 +190,7 @@ public class HoboRadio_SignageEditor : Editor
         EditorGUILayout.Space(10);
 
         SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty disableRadioLinkProp = serializedObject.FindProperty("disableRadioLink");
         SerializedProperty enableApproachProp = serializedObject.FindProperty("enableApproachHighRes");
         SerializedProperty approachDistProp = serializedObject.FindProperty("approachHighResDistance");
         SerializedProperty exitDistProp = serializedObject.FindProperty("exitDistance");
@@ -200,10 +201,24 @@ public class HoboRadio_SignageEditor : Editor
         EditorGUILayout.LabelField("基本設定 (Basic Settings)", EditorStyles.boldLabel);
         EditorGUILayout.Space(2);
 
+        bool isLinkDisabled = false;
+        if (disableRadioLinkProp != null)
+        {
+            EditorGUILayout.PropertyField(disableRadioLinkProp, new GUIContent("ラジオ連動を無効化", disableRadioLinkProp.tooltip));
+            isLinkDisabled = !disableRadioLinkProp.hasMultipleDifferentValues && disableRadioLinkProp.boolValue;
+        }
+
         if (radioControllerProp != null)
         {
+            EditorGUI.BeginDisabledGroup(isLinkDisabled);
             EditorGUILayout.PropertyField(radioControllerProp, new GUIContent("連動するラジオ本体", radioControllerProp.tooltip));
-            if (radioControllerProp.objectReferenceValue == null)
+            EditorGUI.EndDisabledGroup();
+
+            if (isLinkDisabled)
+            {
+                EditorGUILayout.HelpBox("ラジオ連動が無効化されているため、常時オフライン表示（番組表一覧など）として動作します。", MessageType.Info);
+            }
+            else if (!radioControllerProp.hasMultipleDifferentValues && radioControllerProp.objectReferenceValue == null)
             {
                 EditorGUILayout.HelpBox("ラジオ本体が未設定のため、常時オフライン表示（番組表一覧など）として動作します。", MessageType.Info);
             }
@@ -255,6 +270,7 @@ public class HoboRadio_SignageEditor : Editor
                 serializedObject,
                 "m_Script",
                 "radioController",
+                "disableRadioLink",
                 "enableApproachHighRes",
                 "approachHighResDistance",
                 "exitDistance",
@@ -337,6 +353,62 @@ public class RadioInfoFetcherEditor : Editor
         if (exitDistProp != null)
         {
             EditorGUILayout.PropertyField(exitDistProp, new GUIContent("サイネージを閉じる離脱距離 (m)", exitDistProp.tooltip));
+        }
+
+        List<UnityEngine.Object> linkedSignages = new List<UnityEngine.Object>();
+        for (int i = 0; i < targets.Length; i++)
+        {
+            RadioInfoFetcher fetcher = targets[i] as RadioInfoFetcher;
+            if (fetcher == null) continue;
+            SerializedObject fetcherSO = new SerializedObject(fetcher);
+            SerializedProperty targetSignageProp = fetcherSO.FindProperty("signage");
+            if (targetSignageProp != null)
+            {
+                HoboRadio_Signage linkedSignage = targetSignageProp.objectReferenceValue as HoboRadio_Signage;
+                if (linkedSignage != null && !linkedSignages.Contains(linkedSignage))
+                {
+                    linkedSignages.Add(linkedSignage);
+                }
+            }
+        }
+
+        if (linkedSignages.Count > 0)
+        {
+            SerializedObject signageSO = new SerializedObject(linkedSignages.ToArray());
+            signageSO.Update();
+            SerializedProperty disableLinkProp = signageSO.FindProperty("disableRadioLink");
+            if (disableLinkProp != null)
+            {
+                EditorGUILayout.PropertyField(disableLinkProp, new GUIContent("内蔵サイネージのラジオ連動を無効化", disableLinkProp.tooltip));
+                bool applied = signageSO.ApplyModifiedProperties();
+
+                if (!disableLinkProp.hasMultipleDifferentValues && disableLinkProp.boolValue)
+                {
+                    EditorGUILayout.HelpBox("内蔵サイネージのラジオ連動が無効化されているため、サイネージは常時オフライン表示（番組表一覧など）として動作します。", MessageType.Info);
+                }
+                else if (applied && !disableLinkProp.hasMultipleDifferentValues && !disableLinkProp.boolValue)
+                {
+                    for (int i = 0; i < targets.Length; i++)
+                    {
+                        RadioInfoFetcher fetcher = targets[i] as RadioInfoFetcher;
+                        if (fetcher == null) continue;
+                        SerializedObject fetcherSO = new SerializedObject(fetcher);
+                        SerializedProperty fRadioProp = fetcherSO.FindProperty("radioController");
+                        SerializedProperty fSignageProp = fetcherSO.FindProperty("signage");
+                        HoboRadio_Controller targetRadio = fRadioProp != null ? fRadioProp.objectReferenceValue as HoboRadio_Controller : null;
+                        HoboRadio_Signage linkedSignage = fSignageProp != null ? fSignageProp.objectReferenceValue as HoboRadio_Signage : null;
+                        if (targetRadio == null || linkedSignage == null) continue;
+
+                        SerializedObject singleSignageSO = new SerializedObject(linkedSignage);
+                        SerializedProperty sRadioProp = singleSignageSO.FindProperty("radioController");
+                        if (sRadioProp != null && sRadioProp.objectReferenceValue == null)
+                        {
+                            sRadioProp.objectReferenceValue = targetRadio;
+                            singleSignageSO.ApplyModifiedProperties();
+                        }
+                    }
+                }
+            }
         }
         EditorGUILayout.EndVertical();
 

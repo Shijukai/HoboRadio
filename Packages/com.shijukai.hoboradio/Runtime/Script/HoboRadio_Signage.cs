@@ -24,6 +24,8 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     [Header("--- 連携・表示UI設定 ---")]
     [SerializeField] private HoboRadio_Controller radioController;
+    [Tooltip("有効時はラジオ本体が設定されていても連動を無効化し、常時オフライン表示（番組表一覧など）として動作します")]
+    [SerializeField] private bool disableRadioLink = false;
     [SerializeField] private RawImage targetImage;
     [SerializeField] private Texture2D defaultFallbackTexture;
     [Tooltip("Allow Untrusted URLs がオフのため読み込みが拒否されたときに表示する案内画像（未設定時は defaultFallbackTexture を使用）")]
@@ -577,7 +579,7 @@ public class HoboRadio_Signage : UdonSharpBehaviour
 
     private int GetCurrentRadioStateIndex()
     {
-        if (radioController == null || !radioController.radioPowerOn || radioController.currentMode != 0)
+        if (disableRadioLink || radioController == null || !radioController.radioPowerOn || radioController.currentMode != 0)
         {
             return OfflineStateIndex;
         }
