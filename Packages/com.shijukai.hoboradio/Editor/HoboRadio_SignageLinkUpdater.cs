@@ -1,6 +1,4 @@
 #if UNITY_EDITOR
-using System;
-using System.Reflection;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -11,9 +9,6 @@ using UnityEngine.SceneManagement;
 [InitializeOnLoad]
 public static class HoboRadio_SignageLinkUpdater
 {
-    private static MethodInfo _copyProxyToUdonMethod;
-    private static bool _copyProxyMethodSearched = false;
-
     static HoboRadio_SignageLinkUpdater()
     {
         EditorSceneManager.sceneOpened += OnSceneOpened;
@@ -168,78 +163,7 @@ public static class HoboRadio_SignageLinkUpdater
         {
             PrefabUtility.RecordPrefabInstancePropertyModifications(linkedSignage);
         }
-
-        SyncUdonProxy(linkedSignage);
         return true;
-    }
-
-    private static void SyncUdonProxy(Component behaviour)
-    {
-        if (behaviour == null) return;
-
-        if (!_copyProxyMethodSearched)
-        {
-            _copyProxyMethodSearched = true;
-            Type utilityType = Type.GetType("UdonSharpEditor.UdonSharpEditorUtility, UdonSharp.Editor");
-            if (utilityType == null)
-            {
-                Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
-                for (int i = 0; i < assemblies.Length; i++)
-                {
-                    utilityType = assemblies[i].GetType("UdonSharpEditor.UdonSharpEditorUtility");
-                    if (utilityType != null) break;
-                }
-            }
-
-            if (utilityType != null)
-            {
-                MethodInfo[] methods = utilityType.GetMethods(BindingFlags.Public | BindingFlags.Static);
-                for (int i = 0; i < methods.Length; i++)
-                {
-                    MethodInfo method = methods[i];
-                    if (method.Name != "CopyProxyToUdon") continue;
-
-                    ParameterInfo[] parameters = method.GetParameters();
-                    if (parameters.Length == 0) continue;
-                    if (!parameters[0].ParameterType.IsAssignableFrom(behaviour.GetType())) continue;
-
-                    bool allRemainingOptional = true;
-                    for (int j = 1; j < parameters.Length; j++)
-                    {
-                        if (!parameters[j].IsOptional)
-                        {
-                            allRemainingOptional = false;
-                            break;
-                        }
-                    }
-
-                    if (allRemainingOptional)
-                    {
-                        _copyProxyToUdonMethod = method;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (_copyProxyToUdonMethod == null) return;
-
-        try
-        {
-            ParameterInfo[] parameters = _copyProxyToUdonMethod.GetParameters();
-            object[] args = new object[parameters.Length];
-            args[0] = behaviour;
-            for (int i = 1; i < parameters.Length; i++)
-            {
-                args[i] = parameters[i].HasDefaultValue ? parameters[i].DefaultValue : Type.Missing;
-            }
-
-            _copyProxyToUdonMethod.Invoke(null, args);
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning($"[HoboRadio] 内蔵サイネージのUdonプロキシ同期に失敗しました: {ex.Message}");
-        }
     }
 }
 
