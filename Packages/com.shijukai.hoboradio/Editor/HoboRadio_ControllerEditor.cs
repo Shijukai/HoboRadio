@@ -190,6 +190,7 @@ public class HoboRadio_SignageEditor : Editor
         EditorGUILayout.Space(10);
 
         SerializedProperty radioControllerProp = serializedObject.FindProperty("radioController");
+        SerializedProperty disableRadioLinkProp = serializedObject.FindProperty("disableRadioLink");
         SerializedProperty enableApproachProp = serializedObject.FindProperty("enableApproachHighRes");
         SerializedProperty approachDistProp = serializedObject.FindProperty("approachHighResDistance");
         SerializedProperty exitDistProp = serializedObject.FindProperty("exitDistance");
@@ -200,10 +201,24 @@ public class HoboRadio_SignageEditor : Editor
         EditorGUILayout.LabelField("基本設定 (Basic Settings)", EditorStyles.boldLabel);
         EditorGUILayout.Space(2);
 
+        bool isLinkDisabled = false;
+        if (disableRadioLinkProp != null)
+        {
+            EditorGUILayout.PropertyField(disableRadioLinkProp, new GUIContent("ラジオ連動を無効化", disableRadioLinkProp.tooltip));
+            isLinkDisabled = !disableRadioLinkProp.hasMultipleDifferentValues && disableRadioLinkProp.boolValue;
+        }
+
         if (radioControllerProp != null)
         {
+            EditorGUI.BeginDisabledGroup(isLinkDisabled);
             EditorGUILayout.PropertyField(radioControllerProp, new GUIContent("連動するラジオ本体", radioControllerProp.tooltip));
-            if (radioControllerProp.objectReferenceValue == null)
+            EditorGUI.EndDisabledGroup();
+
+            if (isLinkDisabled)
+            {
+                EditorGUILayout.HelpBox("ラジオ連動が無効化されているため、常時オフライン表示（番組表一覧など）として動作します。", MessageType.Info);
+            }
+            else if (!radioControllerProp.hasMultipleDifferentValues && radioControllerProp.objectReferenceValue == null)
             {
                 EditorGUILayout.HelpBox("ラジオ本体が未設定のため、常時オフライン表示（番組表一覧など）として動作します。", MessageType.Info);
             }
@@ -255,6 +270,7 @@ public class HoboRadio_SignageEditor : Editor
                 serializedObject,
                 "m_Script",
                 "radioController",
+                "disableRadioLink",
                 "enableApproachHighRes",
                 "approachHighResDistance",
                 "exitDistance",
